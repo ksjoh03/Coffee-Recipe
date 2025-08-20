@@ -1,0 +1,51 @@
+//
+//  BeanCardView.swift
+//  Coffee Recipe
+//
+//  Created by Keonsang Joh on 8/20/25.
+//
+
+import SwiftUI
+
+struct BeanCardView: View {
+    
+    @Environment(\.colorScheme) var colorScheme
+    
+    var size: CGFloat
+    
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 15)
+                .foregroundStyle(colorScheme == .dark ? Color("Gray Card") : .white)
+                .shadow(color: colorScheme == .dark ? Color(red: 126/255, green: 126/255, blue: 126/255, opacity: 0.25) : Color(red: 0, green: 0, blue: 0, opacity: 0.25), radius: 4, x: 4, y: 4)
+            
+            Rectangle()
+                .frame(width: size/3.5, height: size)
+                .foregroundStyle(Color("Dark Red"))
+                .clipShape(.rect(bottomTrailingRadius: 15, topTrailingRadius: 15))
+                .padding(.leading, size-size/3.5)
+            
+            HStack {
+                VStack(alignment: .leading) {
+                    Spacer()
+                    HStack {
+                        Text("Hair Bender")
+                            .font(.smallHeading)
+                            .foregroundStyle(colorScheme == .dark ? .white : .black)
+                        Spacer()
+                    }
+                }
+                .frame(width: size/1.7)
+                Spacer()
+            }
+            .padding(.leading, 15)
+            .padding(.bottom, 15)
+        }
+        .frame(width: size, height: size)
+        .padding(.trailing, 30)
+    }
+}
+
+#Preview {
+    BeanCardView(size: 156)
+}
