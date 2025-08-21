@@ -12,6 +12,8 @@ struct BeanCardView: View {
     @Environment(\.colorScheme) var colorScheme
     
     var size: CGFloat
+    var color: Color
+    var name: String
     
     var body: some View {
         ZStack {
@@ -21,7 +23,7 @@ struct BeanCardView: View {
             
             Rectangle()
                 .frame(width: size/3.5, height: size)
-                .foregroundStyle(Color("Dark Red"))
+                .foregroundStyle(color)
                 .clipShape(.rect(bottomTrailingRadius: 15, topTrailingRadius: 15))
                 .padding(.leading, size-size/3.5)
             
@@ -29,7 +31,7 @@ struct BeanCardView: View {
                 VStack(alignment: .leading) {
                     Spacer()
                     HStack {
-                        Text("Hair Bender")
+                        Text(name)
                             .font(.smallHeading)
                             .foregroundStyle(colorScheme == .dark ? .white : .black)
                         Spacer()
@@ -47,5 +49,5 @@ struct BeanCardView: View {
 }
 
 #Preview {
-    BeanCardView(size: 156)
+    BeanCardView(size: 156, color: Color("Dark Red"), name: "Hair Bender")
 }
