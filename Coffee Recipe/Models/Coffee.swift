@@ -7,8 +7,10 @@
 
 import Foundation
 
-struct Espresso: Codable {
+struct Coffee: Codable {
     
     var roasteries = [Roastery]()
-    
+    var currentRoastery: Roastery?
+    var currentGrinder: String?
+    var currentTool: String?
 }

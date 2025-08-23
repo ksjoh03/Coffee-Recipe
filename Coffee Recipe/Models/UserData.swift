@@ -8,6 +8,8 @@
 import Foundation
 
 struct UserData: Codable {
-    var espresso: Espresso?
-    var drip: Drip?
+    var espresso: Coffee?
+    var drip: Coffee?
+    var currentBrewMethod: String?
+    
 }

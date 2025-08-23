@@ -9,10 +9,10 @@ import Foundation
 
 struct Recipe: Codable {
     let grinder: String
-    let tool: String
-    let amount: Double
-    let grindLevelLow: Int
-    let grindLevelLHigh: Int
+    let tool: String?
+    let amount: Double?
+    let grindLevelLow: Int?
+    let grindLevelLHigh: Int?
     let extraction: Int?
     let bloom: Int?
     let bloomTimeMin: Int?

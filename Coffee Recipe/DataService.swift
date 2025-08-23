@@ -13,19 +13,36 @@ struct DataService {
     
     static let db = Firestore.firestore()
     
-    static func getData() async -> UserData {
+    static func getData() async -> (data: Coffee, method: String) {
         
-        let docRef = db.collection("users").document(Auth.auth().currentUser!.uid)
-        
-        do {
-            let userData = try await docRef.getDocument(as: UserData.self)
+        if Auth.auth().currentUser != nil {
+            let docRef = db.collection("users").document(Auth.auth().currentUser!.uid)
             
-            return userData
-            
+            do {
+                let userData = try await docRef.getDocument(as: UserData.self)
+                
+                if userData.currentBrewMethod == nil || userData.currentBrewMethod == "espresso" {
+                    do {
+                        try await docRef.updateData(["currentBrewMethod": "espresso"])
+                    }
+                    catch {
+                        print("Error occured while retrieving data: \(error.localizedDescription)")
+                    }
+                    return (data: userData.espresso ?? Coffee(), method: "espresso")
+                }
+                
+                else if userData.currentBrewMethod == "drip" {
+                    return (data: userData.drip ?? Coffee(), method: "drip")
+                }
+                
+            }
+            catch {
+                print("Error occured while retrieving data: \(error.localizedDescription)")
+            }
+            return (data: Coffee(), method: "error")
         }
-        catch {
-            print("Error occured while retrieving data: \(error.localizedDescription)")
+        else {
+            return (data: Coffee(), method: "error")
         }
-        return UserData()
     }
 }
