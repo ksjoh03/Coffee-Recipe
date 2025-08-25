@@ -9,6 +9,9 @@ import SwiftUI
 import FirebaseAuth
 
 struct ScreenView: View {
+    
+    @Environment(CoffeeModel.self) var model
+    
     @State private var screen: [String] = []
     @State private var handle: AuthStateDidChangeListenerHandle?
     
@@ -37,6 +40,7 @@ struct ScreenView: View {
                     // User is signed in.
                     // if so screen = [Content]
                     screen = ["Content"]
+                    model.userId = user!.uid
                 }
                 else {
                     // No user is signed in.

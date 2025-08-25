@@ -21,11 +21,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct CoffeeRecipe: App {
     
+    @State var model = CoffeeModel()
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     
     var body: some Scene {
         WindowGroup {
             ScreenView()
+                .environment(model)
         }
     }
 }

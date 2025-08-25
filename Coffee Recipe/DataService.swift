@@ -45,4 +45,24 @@ struct DataService {
             return (data: Coffee(), method: "error")
         }
     }
+    
+    static func updateCurrentRoastery(_ roastery: Roastery, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : codableAsDictionary(roastery)])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+        
+        func codableAsDictionary(_ object: Roastery) throws -> [String: Any] {
+            let data = try JSONEncoder().encode(object)
+            guard let dictionary = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] else {
+                throw NSError() // Handle error appropriately
+            }
+            return dictionary
+        }
+        
+    }
 }

@@ -31,7 +31,7 @@ struct RegisterView: View {
             
             HStack {
                 Spacer()
-                Image(colorScheme == .dark ? "DarkLogo" : "LightLogo")
+                Image("Logo")
                 Spacer()
             }
             

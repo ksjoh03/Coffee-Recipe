@@ -27,7 +27,7 @@ struct LoginView: View {
             
             HStack {
                 Spacer()
-                Image(colorScheme == .dark ? "DarkLogo" : "LightLogo")
+                Image("Logo")
                 Spacer()
             }
             

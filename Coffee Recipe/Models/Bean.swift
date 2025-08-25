@@ -12,6 +12,11 @@ struct Bean: Codable, Identifiable {
     let id = UUID()
     let name: String
     let color: String
-    let recipe: Recipe
+    var recipes = [Recipe]()
     
+    enum CodingKeys: String, CodingKey {
+        case name
+        case color
+        case recipes
+    }
 }

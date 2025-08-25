@@ -9,25 +9,24 @@ import SwiftUI
 
 struct HomeView: View {
     
+    @Environment(CoffeeModel.self) var model
     @Environment(\.colorScheme) var colorScheme
     
-    @State var data = Coffee()
-    @State var currentRoastery: Roastery?
-    @State var currentBrewMethod = ""
+    @State var showRoastery = false
     
     //@State var selectedBean: String?
     
     var body: some View {
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
-                if currentRoastery != nil {
+                if model.currentRoastery != nil {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .bottom) {
-                            Text(currentRoastery!.name ?? "Coffee")
+                            Text(model.currentRoastery!.name)
                                 .font(.screenHeading)
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .onTapGesture {
-                                    // TODO
+                                    showRoastery = true
                                 }
                             
                             Spacer()
@@ -52,7 +51,7 @@ struct HomeView: View {
                                             GridItem()],
                                   spacing: 30) {
                             
-                            ForEach(currentRoastery!.beans) { bean in
+                            ForEach(model.currentRoastery!.beans) { bean in
                                 BeanCardView(size: (proxy.size.width - 90)/2, color: Color(bean.color), name: bean.name)
                             }
                             //.onTapGesture {
@@ -82,8 +81,10 @@ struct HomeView: View {
             //    RecipeView()
             //}
             .task {
-                (data, currentBrewMethod) = await DataService.getData()
-                currentRoastery = data.currentRoastery
+                model.getData()
+            }
+            .sheet(isPresented: $showRoastery) {
+                RoasteryView()
             }
         }
     }
