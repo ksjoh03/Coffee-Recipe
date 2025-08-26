@@ -17,6 +17,8 @@ struct HomeView: View {
     //@State var selectedBean: String?
     
     var body: some View {
+        @Bindable var model = model
+        
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 if model.currentRoastery != nil {
@@ -53,10 +55,10 @@ struct HomeView: View {
                             
                             ForEach(model.currentRoastery!.beans) { bean in
                                 BeanCardView(size: (proxy.size.width - 90)/2, color: Color(bean.color), name: bean.name)
+                                    .onTapGesture {
+                                        model.selectedBean = bean
+                                    }
                             }
-                            //.onTapGesture {
-                            //    selectedBean = "Hair Bender"
-                            //}
                             
                         }
                     }
@@ -85,6 +87,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showRoastery) {
                 RoasteryView()
+            }
+            .sheet(item: $model.selectedBean) { item in
+                RecipeView()
             }
         }
     }

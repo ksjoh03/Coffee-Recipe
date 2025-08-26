@@ -15,6 +15,8 @@ class CoffeeModel: NSObject {
     var data = Coffee()
     var currentRoastery: Roastery?
     var currentExtractionMode = ""
+    var selectedBean: Bean?
+    var displayRecipe: Recipe?
     
     func getData() {
         Task {
@@ -29,5 +31,11 @@ class CoffeeModel: NSObject {
         }
         
         currentRoastery = roastery
+    }
+    
+    func updateExtractionMode() {
+        Task {
+            await DataService.updateExtractionMode(currentExtractionMode, id: userId)
+        }
     }
 }

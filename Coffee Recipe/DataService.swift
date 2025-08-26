@@ -21,9 +21,9 @@ struct DataService {
             do {
                 let userData = try await docRef.getDocument(as: UserData.self)
                 
-                if userData.currentBrewMethod == nil || userData.currentBrewMethod == "espresso" {
+                if userData.currentExtractionMode == nil || userData.currentExtractionMode == "espresso" {
                     do {
-                        try await docRef.updateData(["currentBrewMethod": "espresso"])
+                        try await docRef.updateData(["currentExtractionMode": "espresso"])
                     }
                     catch {
                         print("Error occured while retrieving data: \(error.localizedDescription)")
@@ -31,7 +31,7 @@ struct DataService {
                     return (data: userData.espresso ?? Coffee(), method: "espresso")
                 }
                 
-                else if userData.currentBrewMethod == "drip" {
+                else if userData.currentExtractionMode == "drip" {
                     return (data: userData.drip ?? Coffee(), method: "drip")
                 }
                 
@@ -64,5 +64,16 @@ struct DataService {
             return dictionary
         }
         
+    }
+    
+    static func updateExtractionMode(_ mode: String, id: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["currentExtractionMode" : "\(mode)"])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
     }
 }

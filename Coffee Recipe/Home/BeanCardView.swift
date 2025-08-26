@@ -25,6 +25,7 @@ struct BeanCardView: View {
                 .frame(width: size/3.5, height: size)
                 .foregroundStyle(color)
                 .clipShape(.rect(bottomTrailingRadius: 15, topTrailingRadius: 15))
+                .shadow(color: colorScheme == .dark ? Color(red: 126/255, green: 126/255, blue: 126/255, opacity: 0.25) : Color(red: 0, green: 0, blue: 0, opacity: 0.25), radius: 10, x: -4, y: 0)
                 .padding(.leading, size-size/3.5)
             
             HStack {

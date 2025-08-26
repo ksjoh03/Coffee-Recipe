@@ -9,14 +9,7 @@ import Foundation
 
 struct TextHelper {
     static func convertStat(_ input: Double) -> String {
-        switch input {
-        case let stat where input > 1000:
-            // Divide by 1000, replace with "k"
-            let dividedStat = stat / 1000
-            return "\(round(dividedStat * 10)/10)k"
-        default:
-            return String(Int(input))
-        }
+        return String(format: "%.1f", input)
     }
     
     static func limitChars(_ input: String, limit: Int) -> String {

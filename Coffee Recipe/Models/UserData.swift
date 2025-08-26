@@ -10,6 +10,6 @@ import Foundation
 struct UserData: Codable {
     var espresso: Coffee?
     var drip: Coffee?
-    var currentBrewMethod: String?
+    var currentExtractionMode: String?
     
 }

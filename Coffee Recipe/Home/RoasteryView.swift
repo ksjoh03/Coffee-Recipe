@@ -13,9 +13,7 @@ struct RoasteryView: View {
     @Environment(CoffeeModel.self) var model
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.dismiss) var dismiss
-    
-    let db = Firestore.firestore()
-    
+        
     var body: some View {
         VStack {
             HStack {
@@ -43,7 +41,7 @@ struct RoasteryView: View {
             .padding(16)
             .padding(.bottom, 20)
             
-            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 Divider()
                 
                 HStack {
