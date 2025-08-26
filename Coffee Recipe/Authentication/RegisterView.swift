@@ -131,7 +131,15 @@ struct RegisterView: View {
                 // User is created
                 Task {
                     do {
-                        try await db.collection("users").document(Auth.auth().currentUser!.uid).setData([:])
+                        try await db.collection("users").document(Auth.auth().currentUser!.uid).setData(["espresso" : [
+                            "grinders": [],
+                            "tools": [],
+                            "roasteries": []
+                        ], "drip" : [
+                            "grinders": [],
+                            "tools": [],
+                            "roasteries": []
+                        ]])
                         print("Document successfully written!")
                     } catch {
                         print("Error writing document: \(error)")

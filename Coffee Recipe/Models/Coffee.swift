@@ -13,4 +13,6 @@ struct Coffee: Codable {
     var currentRoastery: Roastery?
     var currentGrinder: String?
     var currentTool: String?
+    var grinders = [String]()
+    var tools = [String]()
 }

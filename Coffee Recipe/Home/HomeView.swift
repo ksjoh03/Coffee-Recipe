@@ -13,6 +13,8 @@ struct HomeView: View {
     @Environment(\.colorScheme) var colorScheme
     
     @State var showRoastery = false
+    @State private var grinder: String = ""
+    @State private var tool: String = ""
     
     //@State var selectedBean: String?
     
@@ -21,7 +23,7 @@ struct HomeView: View {
         
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
-                if model.currentRoastery != nil {
+                if model.currentRoastery != nil && model.data.grinders.isEmpty == false && model.data.tools.isEmpty == false {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .bottom) {
                             Text(model.currentRoastery!.name)
@@ -64,24 +66,70 @@ struct HomeView: View {
                     }
                     .padding(.leading, 30)
                 }
-                else {
-                    // No Roastery
-                    Spacer()
-                    HStack {
+                else if model.data.grinders.isEmpty || model.data.grinders.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
                         Spacer()
-                        Button("Tap to add a new roastery") {
-                            //TODO
+                        Text("Add a grinder and tool to get started")
+                            .font(.screenHeading)
+                            .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
+                            .padding(.bottom, 20)
+                        
+                        TextField("Grinder", text: $grinder)
+                            .font(.featuredText)
+                            .padding(10)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20)
+                                    .stroke(Color("Gray Text Box"))
+                            )
+                            .padding(.bottom, 15)
+                        
+                        
+                        TextField("Tool", text: $tool)
+                            .font(.featuredText)
+                            .padding(10)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20)
+                                    .stroke(Color("Gray Text Box"))
+                            )
+                            .padding(.bottom, 15)
+                        
+                        HStack {
+                            Spacer()
+                            Button("Go") {
+                                model.addGrinder(grinder)
+                                model.addTool(tool)
+                                model.getData()
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Color("Apple Blue"))
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
+                            Spacer()
                         }
-                        .buttonStyle(.bordered)
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
+                        
                         Spacer()
                     }
-                    Spacer()
+                    .padding(30)
+                }
+                
+                else {
+                    // No Roastery
+                    VStack(alignment: .center) {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Button("Tap to add a new roastery") {
+                                //TODO
+                            }
+                            .buttonStyle(.bordered)
+                            .foregroundStyle(colorScheme == .dark ? .white : .black)
+                            Spacer()
+                        }
+                        Spacer()
+                    }
                 }
             }
-            //.navigationDestination(item: $selectedBean) { recipe in
-            //    RecipeView()
-            //}
             .task {
                 model.getData()
             }

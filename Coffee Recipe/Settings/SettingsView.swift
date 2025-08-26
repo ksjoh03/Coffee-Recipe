@@ -13,6 +13,9 @@ struct SettingsView: View {
     @Environment(CoffeeModel.self) var model
     @Environment(\.colorScheme) var colorScheme
     
+    @State var showGrinder = false
+    @State var showTool = false
+    
     var body: some View {
         @Bindable var model = model
         
@@ -39,6 +42,7 @@ struct SettingsView: View {
                     .tag("drip")
             }
             .pickerStyle(SegmentedPickerStyle())
+            .frame(width: 200)
             .padding(.bottom, 10)
             .onChange(of: model.currentExtractionMode) { oldValue, newValue in
                 model.updateExtractionMode()
@@ -49,7 +53,7 @@ struct SettingsView: View {
             
             
             Button {
-                // TODO
+                showGrinder = true
             } label: {
                 HStack {
                     Text("Change or Edit grinder")
@@ -66,24 +70,7 @@ struct SettingsView: View {
             
             
             Button {
-                // TODO
-            } label: {
-                HStack {
-                    Text("Change or Edit extraction tool")
-                        .font(.smallHeading)
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
-                    Spacer()
-                    Image("Drill-in")
-                }
-                .padding(.bottom, 20)
-            }
-            
-            Divider()
-                .padding(.bottom, 20)
-            
-            
-            Button {
-                // TODO
+                showTool = true
             } label: {
                 HStack {
                     Text("Change or Edit extraction tool")
@@ -124,6 +111,12 @@ struct SettingsView: View {
             
             Spacer()
         }
+        .sheet(isPresented: $showGrinder, content: {
+            GrinderView()
+        })
+        .sheet(isPresented: $showTool, content: {
+            ToolView()
+        })
         .padding(30)
     }
 }

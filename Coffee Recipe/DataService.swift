@@ -76,4 +76,50 @@ struct DataService {
             }
         }
     }
+    
+    static func addGrinder(_ grinder: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayUnion([grinder])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentGrinder" : grinder])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func updateCurrentGrinder(_ grinder: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentGrinder" : grinder])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func addTool(_ tool: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayUnion([tool])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentTool" : tool])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func updateCurrentTool(_ tool: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentTool" : tool])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
 }

@@ -123,17 +123,19 @@ struct RecipeView: View {
                 }
                 else {
                     // No matching recipe
-                    Spacer()
-                    HStack {
+                    VStack(alignment: .center) {
                         Spacer()
-                        Button("Tap to add recipe") {
-                            //TODO
+                        HStack {
+                            Spacer()
+                            Button("Tap to add recipe") {
+                                //TODO
+                            }
+                            .buttonStyle(.bordered)
+                            .foregroundStyle(colorScheme == .dark ? .white : .black)
+                            Spacer()
                         }
-                        .buttonStyle(.bordered)
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
                         Spacer()
                     }
-                    Spacer()
                 }
             }
             .padding(.horizontal, 30)
