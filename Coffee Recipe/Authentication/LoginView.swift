@@ -10,7 +10,7 @@ import FirebaseAuth
 
 struct LoginView: View {
     
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     
     @State private var email: String = ""
     @State private var password: String = ""
@@ -77,11 +77,8 @@ struct LoginView: View {
                 Button("Login") {
                     loginUser()
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Color("Apple Blue"))
-                .foregroundStyle(.white)
-                .clipShape(Capsule())
+                .buttonStyle(.borderedProminent)
+                .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Spacer()
             }
             

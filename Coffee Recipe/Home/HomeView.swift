@@ -9,8 +9,8 @@ import SwiftUI
 
 struct HomeView: View {
     
-    @Environment(CoffeeModel.self) var model
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(CoffeeModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     
     @State var showRoastery = false
     @State private var grinder: String = ""
@@ -74,7 +74,7 @@ struct HomeView: View {
                             .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
                             .padding(.bottom, 20)
                         
-                        TextField("Grinder", text: $grinder)
+                        TextField("Grinder Name", text: $grinder)
                             .font(.featuredText)
                             .padding(10)
                             .overlay(
@@ -84,7 +84,7 @@ struct HomeView: View {
                             .padding(.bottom, 15)
                         
                         
-                        TextField("Tool", text: $tool)
+                        TextField("Tool Name", text: $tool)
                             .font(.featuredText)
                             .padding(10)
                             .overlay(
@@ -99,12 +99,11 @@ struct HomeView: View {
                                 model.addGrinder(grinder)
                                 model.addTool(tool)
                                 model.getData()
+                                grinder = ""
+                                tool = ""
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Color("Apple Blue"))
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
+                            .buttonStyle(.borderedProminent)
+                            .disabled(grinder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || tool.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             Spacer()
                         }
                         

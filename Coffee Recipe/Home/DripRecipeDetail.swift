@@ -9,8 +9,8 @@ import SwiftUI
 
 struct DripRecipeDetail: View {
     
-    @Environment(\.colorScheme) var colorScheme
-    @Environment(CoffeeModel.self) var model
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(CoffeeModel.self) private var model
     
     var name: String
     

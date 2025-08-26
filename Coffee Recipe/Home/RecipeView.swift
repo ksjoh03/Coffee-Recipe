@@ -9,9 +9,9 @@ import SwiftUI
 
 struct RecipeView: View {
     
-    @Environment(CoffeeModel.self) var model
-    @Environment(\.colorScheme) var colorScheme
-    @Environment(\.dismiss) var dismiss
+    @Environment(CoffeeModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     
     @State var display = false
     

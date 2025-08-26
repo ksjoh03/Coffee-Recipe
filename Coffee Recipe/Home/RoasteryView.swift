@@ -10,9 +10,9 @@ import FirebaseFirestore
 
 struct RoasteryView: View {
     
-    @Environment(CoffeeModel.self) var model
-    @Environment(\.colorScheme) var colorScheme
-    @Environment(\.dismiss) var dismiss
+    @Environment(CoffeeModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
         
     var body: some View {
         VStack {
@@ -58,14 +58,23 @@ struct RoasteryView: View {
                 
                 List {
                     ForEach(model.data.roasteries) { roastery in
-                        Text(roastery.name)
-                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                            .font(.bigHeading)
-                            .padding(.vertical, 15)
-                            .onTapGesture {
-                                model.updateCurrentRoastery(roastery)
-                                dismiss()
+                        HStack {
+                            Text(roastery.name)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                .font(.bigHeading)
+                                .padding(.vertical, 15)
+                            
+                            Spacer()
+                            
+                            if roastery.name == model.data.currentRoastery!.name {
+                                Image(systemName: "checkmark")
+                                    .padding(.trailing, 10)
                             }
+                        }
+                        .onTapGesture {
+                            model.updateCurrentRoastery(roastery)
+                            dismiss()
+                        }
                     }
                     .listRowInsets(EdgeInsets())
                 }

@@ -10,8 +10,8 @@ import FirebaseAuth
 
 struct SettingsView: View {
     
-    @Environment(CoffeeModel.self) var model
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(CoffeeModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     
     @State var showGrinder = false
     @State var showTool = false

@@ -100,6 +100,29 @@ struct DataService {
         }
     }
     
+    static func editGrinder(oldGrinder: String, newGrinder: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayRemove([oldGrinder])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayUnion([newGrinder])])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func deleteGrinder(_ grinder: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayRemove([grinder])])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
     static func addTool(_ tool: String, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
@@ -116,6 +139,30 @@ struct DataService {
         Task {
             do {
                 try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentTool" : tool])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func editTool(oldTool: String, newTool: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayRemove([oldTool])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayUnion([newTool])])
+                
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func deleteTool(_ tool: String, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayRemove([tool])])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")

@@ -9,7 +9,7 @@ import SwiftUI
 
 struct BeanCardView: View {
     
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     
     var size: CGFloat
     var color: Color

@@ -10,7 +10,7 @@ import FirebaseAuth
 
 struct ScreenView: View {
     
-    @Environment(CoffeeModel.self) var model
+    @Environment(CoffeeModel.self) private var model
     
     @State private var screen: [String] = []
     @State private var handle: AuthStateDidChangeListenerHandle?

@@ -11,7 +11,7 @@ import FirebaseFirestore
 
 struct RegisterView: View {
     
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     
     let db = Firestore.firestore()
@@ -99,11 +99,9 @@ struct RegisterView: View {
                 Button("Sign Up") {
                     registerUser()
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Color("Apple Blue"))
-                .foregroundStyle(.white)
-                .clipShape(Capsule())
+                .buttonStyle(.borderedProminent)
+                .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password2.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                
                 Spacer()
             }
             
