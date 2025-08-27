@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Roastery: Codable, Identifiable {
+struct Roastery: Codable, Identifiable, Equatable {
     
     let id = UUID()
     let name: String

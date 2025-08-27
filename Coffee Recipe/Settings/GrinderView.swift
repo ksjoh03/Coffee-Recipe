@@ -143,7 +143,6 @@ struct GrinderView: View {
                             self.showPopUp.toggle()
                         }
                 )
-                    
             }
         }
         .sheet(item: $newGrinder) { grinder in

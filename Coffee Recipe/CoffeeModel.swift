@@ -125,4 +125,38 @@ class CoffeeModel: NSObject {
             data.tools.remove(at: index)
         }
     }
+    
+    func addRoastery(_ roasteryName: String) {
+        Task {
+            await DataService.addRoastery(roasteryName, id: userId, mode: currentExtractionMode)
+        }
+        
+        data.currentRoastery = Roastery(name: roasteryName)
+        data.roasteries.append(Roastery(name: roasteryName))
+    }
+    
+    func editRoastery(oldRoastery: Roastery, newRoastery: Roastery) {
+        Task {
+            await DataService.editRoastery(oldRoastery: oldRoastery, newRoastery: newRoastery, id: userId, mode: currentExtractionMode)
+        }
+        
+        if let index = data.roasteries.firstIndex(of: oldRoastery) {
+            data.roasteries.remove(at: index)
+        }
+        
+        data.roasteries.append(newRoastery)
+        if data.currentRoastery!.name == oldRoastery.name {
+            updateCurrentRoastery(newRoastery)
+        }
+    }
+    
+    func deleteRoastery(_ roastery: Roastery) {
+        Task {
+            await DataService.deleteRoastery(roastery, id: userId, mode: currentExtractionMode)
+        }
+        
+        if let index = data.roasteries.firstIndex(of: roastery) {
+            data.roasteries.remove(at: index)
+        }
+    }
 }

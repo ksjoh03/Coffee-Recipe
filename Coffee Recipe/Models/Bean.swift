@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Bean: Codable, Identifiable {
+struct Bean: Codable, Identifiable, Equatable {
     
     let id = UUID()
     let name: String
