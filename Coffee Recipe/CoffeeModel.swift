@@ -31,12 +31,15 @@ class CoffeeModel: NSObject {
         }
         
         currentRoastery = roastery
+        data.currentRoastery = roastery
     }
     
     func updateExtractionMode() {
         Task {
             await DataService.updateExtractionMode(currentExtractionMode, id: userId)
         }
+        
+        getData()
     }
     
     func addGrinder(_ grinder: String) {
