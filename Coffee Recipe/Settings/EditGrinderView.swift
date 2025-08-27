@@ -17,6 +17,7 @@ struct EditGrinderView: View {
     var isEditMode: Bool
     
     @State private var grinderName: String = ""
+    @State private var showWarning = false
     
     var body: some View {
         VStack(alignment: .leading) {
@@ -32,21 +33,36 @@ struct EditGrinderView: View {
                             .stroke(Color("Gray Text Box"))
                     )
                     .onChange(of: grinderName) { oldValue, newValue in
-                       grinderName = TextHelper.limitChars(grinderName, limit: 60)
+                        grinderName = TextHelper.limitChars(grinderName, limit: 60)
                     }
                 
                 Button(isEditMode ? "Save" : "Add") {
-                    if isEditMode {
-                        model.editGrinder(oldGrinder: grinder, newGrinder: grinderName)
+                    if grinder == grinderName {
+                        dismiss()
+                    }
+                    else if model.duplicateGrinder(grinderName) {
+                        showWarning = true
                     }
                     else {
-                        model.addGrinder(grinderName)
+                        if isEditMode {
+                            model.editGrinder(oldGrinder: grinder, newGrinder: grinderName)
+                        }
+                        else {
+                            model.addGrinder(grinderName)
+                        }
+                        dismiss()
                     }
-                    dismiss()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(grinderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            
+            if self.showWarning {
+                Text("You already have a grinder with this name. Please choose a different name.")
+                    .font(.featuredText)
+                    .foregroundStyle(.red)
+            }
+            
             Spacer()
         }
         .padding(.horizontal)
@@ -54,6 +70,7 @@ struct EditGrinderView: View {
         .onAppear {
             grinderName = grinder
         }
+        
     }
 }
 

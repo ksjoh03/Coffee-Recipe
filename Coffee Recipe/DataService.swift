@@ -49,7 +49,7 @@ struct DataService {
     static func updateCurrentRoastery(_ roastery: Roastery, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : codableAsDictionary(roastery)])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : roasteryAsDictionary(roastery)])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -164,8 +164,8 @@ struct DataService {
     static func addRoastery(_ roasteryName: String, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayUnion([codableAsDictionary(Roastery(name: roasteryName))])])
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : codableAsDictionary(Roastery(name: roasteryName))])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayUnion([roasteryAsDictionary(Roastery(name: roasteryName))])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : roasteryAsDictionary(Roastery(name: roasteryName))])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -176,8 +176,8 @@ struct DataService {
     static func editRoastery(oldRoastery: Roastery, newRoastery: Roastery, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayRemove([codableAsDictionary(oldRoastery)])])
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayUnion([codableAsDictionary(newRoastery)])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayRemove([roasteryAsDictionary(oldRoastery)])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayUnion([roasteryAsDictionary(newRoastery)])])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -188,7 +188,7 @@ struct DataService {
     static func deleteRoastery(_ roastery: Roastery, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayRemove([codableAsDictionary(roastery)])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayRemove([roasteryAsDictionary(roastery)])])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -196,7 +196,20 @@ struct DataService {
         }
     }
     
-    static func codableAsDictionary(_ object: Roastery) throws -> [String: Any] {
+    static func editBean(oldRoastery: Roastery, newRoastery: Roastery, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : roasteryAsDictionary(newRoastery)])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayRemove([roasteryAsDictionary(oldRoastery)])])
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).roasteries" : FieldValue.arrayUnion([roasteryAsDictionary(newRoastery)])])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    static func roasteryAsDictionary(_ object: Roastery) throws -> [String: Any] {
         let data = try JSONEncoder().encode(object)
         guard let dictionary = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] else {
             throw NSError() // Handle error appropriately

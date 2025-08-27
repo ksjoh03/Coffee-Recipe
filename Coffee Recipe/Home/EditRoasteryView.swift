@@ -17,6 +17,7 @@ struct EditRoasteryView: View {
     var isEditMode: Bool
     
     @State private var roasteryName: String = ""
+    @State private var showWarning = false
     
     var body: some View {
         VStack(alignment: .leading) {
@@ -36,20 +37,35 @@ struct EditRoasteryView: View {
                     }
                 
                 Button(isEditMode ? "Save" : "Add") {
-                    if isEditMode {
-                        var newRoastery = Roastery(name: roasteryName)
-                        newRoastery.beans = roastery.beans
-                        
-                        model.editRoastery(oldRoastery: roastery, newRoastery: newRoastery)
+                    if roastery.name == roasteryName {
+                        dismiss()
+                    }
+                    else if model.duplicateRoastery(roasteryName) {
+                        showWarning = true
                     }
                     else {
-                        model.addRoastery(roasteryName)
+                        if isEditMode {
+                            var newRoastery = Roastery(name: roasteryName)
+                            newRoastery.beans = roastery.beans
+                            
+                            model.editRoastery(oldRoastery: roastery, newRoastery: newRoastery)
+                        }
+                        else {
+                            model.addRoastery(roasteryName)
+                        }
+                        dismiss()
                     }
-                    dismiss()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(roasteryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            
+            if self.showWarning {
+                Text("You already have a roastery with this name. Please choose a different name.")
+                    .font(.featuredText)
+                    .foregroundStyle(.red)
+            }
+            
             Spacer()
         }
         .padding(.horizontal)

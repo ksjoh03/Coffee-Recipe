@@ -84,6 +84,15 @@ class CoffeeModel: NSObject {
         }
     }
     
+    func duplicateGrinder(_ grinderName: String) -> Bool {
+        for grinder in data.grinders {
+            if grinder == grinderName {
+                return true
+            }
+        }
+        return false
+    }
+    
     func addTool(_ tool: String) {
         Task {
             await DataService.addTool(tool, id: userId, mode: currentExtractionMode)
@@ -126,11 +135,21 @@ class CoffeeModel: NSObject {
         }
     }
     
+    func duplicateTool(_ toolName: String) -> Bool {
+        for tool in data.tools {
+            if tool == toolName {
+                return true
+            }
+        }
+        return false
+    }
+    
     func addRoastery(_ roasteryName: String) {
         Task {
             await DataService.addRoastery(roasteryName, id: userId, mode: currentExtractionMode)
         }
         
+        currentRoastery = Roastery(name: roasteryName)
         data.currentRoastery = Roastery(name: roasteryName)
         data.roasteries.append(Roastery(name: roasteryName))
     }
@@ -158,5 +177,102 @@ class CoffeeModel: NSObject {
         if let index = data.roasteries.firstIndex(of: roastery) {
             data.roasteries.remove(at: index)
         }
+    }
+    
+    func duplicateRoastery(_ roasteryName: String) -> Bool {
+        for roastery in data.roasteries {
+            if roastery.name == roasteryName {
+                return true
+            }
+        }
+        return false
+    }
+    
+    func addBean(_ beanName: String, _ colorName: String) {
+        var oldRoastery = Roastery(name: currentRoastery!.name)
+        var newRoastery = Roastery(name: currentRoastery!.name)
+        oldRoastery.beans = currentRoastery!.beans
+        newRoastery.beans = currentRoastery!.beans + [Bean(name: beanName, color: colorName)]
+        
+        Task {
+            await DataService.editBean(oldRoastery: oldRoastery, newRoastery: newRoastery, id: userId, mode: currentExtractionMode)
+        }
+        
+        currentRoastery!.beans.append(Bean(name: beanName, color: colorName))
+        data.currentRoastery!.beans.append(Bean(name: beanName, color: colorName))
+        
+        for (index, roastery) in data.roasteries.enumerated() {
+            if roastery.name == currentRoastery!.name {
+                data.roasteries[index].beans.append(Bean(name: beanName, color: colorName))
+            }
+        }
+    }
+    
+    func editBean(oldBean: Bean, newBean: Bean) {
+        var oldRoastery = Roastery(name: currentRoastery!.name)
+        var newRoastery = Roastery(name: currentRoastery!.name)
+        oldRoastery.beans = currentRoastery!.beans
+        newRoastery.beans = currentRoastery!.beans + [newBean]
+        
+        for (index, bean) in newRoastery.beans.enumerated() {
+            if bean.name == oldBean.name {
+                newRoastery.beans.remove(at: index)
+                break
+            }
+        }
+        
+        Task {
+            await DataService.editBean(oldRoastery: oldRoastery, newRoastery: newRoastery, id: userId, mode: currentExtractionMode)
+        }
+        
+        for (index, roastery) in data.roasteries.enumerated() {
+            if roastery.name == currentRoastery!.name {
+                data.roasteries.remove(at: index)
+            }
+        }
+
+        data.roasteries.append(newRoastery)
+        
+        currentRoastery = newRoastery
+        data.currentRoastery = newRoastery
+    }
+    
+    func deleteBean(_ bean: Bean) {
+        var oldRoastery = Roastery(name: currentRoastery!.name)
+        var newRoastery = Roastery(name: currentRoastery!.name)
+        oldRoastery.beans = currentRoastery!.beans
+        newRoastery.beans = currentRoastery!.beans
+        
+        for (index, beanName) in newRoastery.beans.enumerated() {
+            if beanName.name == bean.name {
+                newRoastery.beans.remove(at: index)
+            }
+        }
+        
+        
+        Task {
+            await DataService.editBean(oldRoastery: oldRoastery, newRoastery: newRoastery, id: userId, mode: currentExtractionMode)
+        }
+        
+        
+        for (index, roastery) in data.roasteries.enumerated() {
+            if roastery.name == currentRoastery!.name {
+                data.roasteries.remove(at: index)
+            }
+        }
+        
+        data.roasteries.append(newRoastery)
+        
+        currentRoastery = newRoastery
+        data.currentRoastery = newRoastery
+    }
+    
+    func duplicateBean(_ beanName: String) -> Bool {
+        for bean in data.currentRoastery!.beans {
+            if bean.name == beanName {
+                return true
+            }
+        }
+        return false
     }
 }

@@ -16,6 +16,7 @@ struct EditToolView: View {
     var isEditMode: Bool
     
     @State private var toolName: String = ""
+    @State private var showWarning = false
     
     var body: some View {
         VStack(alignment: .leading) {
@@ -35,17 +36,32 @@ struct EditToolView: View {
                     }
                 
                 Button(isEditMode ? "Save" : "Add") {
-                    if isEditMode {
-                        model.editTool(oldTool: tool, newTool: toolName)
+                    if tool == toolName {
+                        dismiss()
+                    }
+                    else if model.duplicateTool(toolName) {
+                        showWarning = true
                     }
                     else {
-                        model.addTool(toolName)
+                        if isEditMode {
+                            model.editTool(oldTool: tool, newTool: toolName)
+                        }
+                        else {
+                            model.addTool(toolName)
+                        }
+                        dismiss()
                     }
-                    dismiss()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(toolName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            
+            if self.showWarning {
+                Text("You already have a tool with this name. Please choose a different name.")
+                    .font(.featuredText)
+                    .foregroundStyle(.red)
+            }
+            
             Spacer()
         }
         .padding(.horizontal)

@@ -15,8 +15,8 @@ struct HomeView: View {
     @State var showRoastery = false
     @State private var grinder: String = ""
     @State private var tool: String = ""
-    
-    //@State var selectedBean: String?
+    @State private var newRoastery: Roastery?
+    @State private var newBean: Bean?
     
     var body: some View {
         @Bindable var model = model
@@ -36,7 +36,7 @@ struct HomeView: View {
                             Spacer()
                             
                             Button {
-                                // TODO
+                                newBean = Bean(name: "", color: "")
                             } label: {
                                 Image("Plus")
                                     .padding(.bottom, 8)
@@ -55,10 +55,17 @@ struct HomeView: View {
                                             GridItem()],
                                   spacing: 30) {
                             
-                            ForEach(model.currentRoastery!.beans) { bean in
+                            let sortedArray = model.currentRoastery!.beans.sorted(by: {u1, u2 in
+                                u1.name < u2.name
+                            })
+                            
+                            ForEach(sortedArray) { bean in
                                 BeanCardView(size: (proxy.size.width - 90)/2, color: Color(bean.color), name: bean.name)
                                     .onTapGesture {
                                         model.selectedBean = bean
+                                    }
+                                    .onLongPressGesture {
+                                        newBean = bean
                                     }
                             }
                             
@@ -119,7 +126,7 @@ struct HomeView: View {
                         HStack {
                             Spacer()
                             Button("Tap to add a new roastery") {
-                                //TODO
+                                newRoastery = Roastery(name: "")
                             }
                             .buttonStyle(.bordered)
                             .foregroundStyle(colorScheme == .dark ? .white : .black)
@@ -137,6 +144,18 @@ struct HomeView: View {
             }
             .sheet(item: $model.selectedBean) { item in
                 RecipeView()
+            }
+            .sheet(item: $newRoastery) { roastery in
+                let isEdit = roastery.name.trimmingCharacters(in: .whitespacesAndNewlines) != ""
+                
+                EditRoasteryView(roastery: roastery, isEditMode: isEdit)
+                    .presentationDetents([.fraction(0.2)])
+            }
+            .sheet(item: $newBean) { bean in
+                let isEdit = bean.name.trimmingCharacters(in: .whitespacesAndNewlines) != ""
+                
+                EditBeanView(bean: bean, isEditMode: isEdit)
+                    .presentationDetents([.fraction(0.5)])
             }
         }
     }
