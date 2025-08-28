@@ -196,7 +196,7 @@ struct DataService {
         }
     }
     
-    static func editBean(oldRoastery: Roastery, newRoastery: Roastery, id: String, mode currentExtractionMode: String) async {
+    static func editBeanAndRecipe(oldRoastery: Roastery, newRoastery: Roastery, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
                 try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentRoastery" : roasteryAsDictionary(newRoastery)])

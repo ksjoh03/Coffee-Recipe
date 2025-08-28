@@ -25,7 +25,7 @@ struct EditToolView: View {
                 .foregroundStyle(colorScheme == .dark ? .white : .black)
             HStack {
                 TextField("Tool name", text: $toolName)
-                    .font(.featuredText)
+                    .font(.mainText)
                     .padding(10)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20)

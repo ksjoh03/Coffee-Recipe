@@ -26,7 +26,7 @@ struct EditRoasteryView: View {
                 .foregroundStyle(colorScheme == .dark ? .white : .black)
             HStack {
                 TextField("Roastery name", text: $roasteryName)
-                    .font(.featuredText)
+                    .font(.mainText)
                     .padding(10)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20)

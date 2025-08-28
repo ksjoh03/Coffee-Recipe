@@ -7,26 +7,78 @@
 
 import Foundation
 
-struct Recipe: Codable, Equatable {
+struct Recipe: Identifiable, Codable, Equatable {
+    
+    let id = UUID()
     let grinder: String
     let tool: String
-    let amount: Double
-    let grindLevelLow: Int
-    let grindLevelHigh: Int
-    let extraction: Int?
-    let bloom: Int?
-    let bloomTimeMin: Int?
-    let bloomTimeSec: Int?
-    let firstPour: Int?
-    let firstPourTimeMin: Int?
-    let firstPourTimeSec: Int?
-    let secondPour: Int?
-    let secondPourTimeMin: Int?
-    let secondPourTimeSec: Int?
-    let thirdPour: Int?
-    let thirdPourTimeMin: Int?
-    let thirdPourTimeSec: Int?
-    let fourthPour: Int?
-    let fourthPourTimeMin: Int?
-    let fourthPourTimeSec: Int?
+    let amount: String
+    let grindLevelLow: String
+    let grindLevelHigh: String
+    let extraction: String?
+    let bloom: String?
+    let bloomTimeMin: String?
+    let bloomTimeSec: String?
+    let firstPour: String?
+    let firstPourTimeMin: String?
+    let firstPourTimeSec: String?
+    let secondPour: String?
+    let secondPourTimeMin: String?
+    let secondPourTimeSec: String?
+    let thirdPour: String?
+    let thirdPourTimeMin: String?
+    let thirdPourTimeSec: String?
+    let fourthPour: String?
+    let fourthPourTimeMin: String?
+    let fourthPourTimeSec: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case grinder
+        case tool
+        case amount
+        case grindLevelLow
+        case grindLevelHigh
+        case extraction
+        case bloom
+        case bloomTimeMin
+        case bloomTimeSec
+        case firstPour
+        case firstPourTimeMin
+        case firstPourTimeSec
+        case secondPour
+        case secondPourTimeMin
+        case secondPourTimeSec
+        case thirdPour
+        case thirdPourTimeMin
+        case thirdPourTimeSec
+        case fourthPour
+        case fourthPourTimeMin
+        case fourthPourTimeSec
+    }
+}
+
+extension Recipe {
+    init(grinder: String, tool: String, amount: String, grindLevelLow: String, grindLevelHigh: String) {
+        self.grinder = grinder
+        self.tool = tool
+        self.amount = amount
+        self.grindLevelLow = grindLevelLow
+        self.grindLevelHigh = grindLevelHigh
+        self.extraction = nil
+        self.bloom = nil
+        self.bloomTimeMin = nil
+        self.bloomTimeSec = nil
+        self.firstPour = nil
+        self.firstPourTimeMin = nil
+        self.firstPourTimeSec = nil
+        self.secondPour = nil
+        self.secondPourTimeMin = nil
+        self.secondPourTimeSec = nil
+        self.thirdPour = nil
+        self.thirdPourTimeMin = nil
+        self.thirdPourTimeSec = nil
+        self.fourthPour = nil
+        self.fourthPourTimeMin = nil
+        self.fourthPourTimeSec = nil
+    }
 }

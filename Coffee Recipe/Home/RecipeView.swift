@@ -14,6 +14,7 @@ struct RecipeView: View {
     @Environment(\.dismiss) private var dismiss
     
     @State var display = false
+    @State private var newRecipe: Recipe?
     
     var body: some View {
         VStack {
@@ -43,28 +44,41 @@ struct RecipeView: View {
             .padding(.bottom, 20)
             
             VStack (alignment: .leading, spacing: 0){
+                HStack {
+                    VStack (alignment: .leading, spacing: 0){
+                        HStack {
+                            Image("Powder-icon")
+                                .padding(.trailing, 5)
+                            Text(model.data.currentGrinder ?? "Grinder")
+                                .font(.smallHeading)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                            Spacer()
+                        }
+                        .padding(.bottom, 14)
+                        
+                        HStack {
+                            Image("Waterdrop-icon")
+                                .padding(.leading, 3)
+                                .padding(.trailing, 7)
+                            Text(model.data.currentTool ?? "Tool")
+                                .font(.smallHeading)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                            Spacer()
+                        }
+                    }
+                    
+                    Spacer()
+                    
+                    if display {
+                        Button("Edit") {
+                            newRecipe = model.displayRecipe
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.bottom, 25)
+                
                 if display {
-                    HStack {
-                        Image("Powder-icon")
-                            .padding(.trailing, 5)
-                        Text(model.displayRecipe?.grinder ?? "Grinder")
-                            .font(.smallHeading)
-                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        Spacer()
-                    }
-                    .padding(.bottom, 14)
-                    
-                    HStack {
-                        Image("Waterdrop-icon")
-                            .padding(.leading, 3)
-                            .padding(.trailing, 7)
-                        Text(model.displayRecipe?.tool ?? "Tool")
-                            .font(.smallHeading)
-                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        Spacer()
-                    }
-                    .padding(.bottom, 25)
-                    
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Beans")
@@ -72,7 +86,7 @@ struct RecipeView: View {
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 10)
                             
-                            Text("\(TextHelper.convertStat(model.displayRecipe!.amount))g")
+                            Text("\(model.displayRecipe!.amount)g")
                                 .font(.infoText)
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 35)
@@ -88,35 +102,47 @@ struct RecipeView: View {
                                 .padding(.bottom, 35)
                             
                             if let extraction = model.displayRecipe!.extraction {
-                                Text("Extraction")
-                                    .font(.bigHeading)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                    .padding(.bottom, 10)
-                                
-                                Text("\(extraction)g")
-                                    .font(.infoText)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                    .padding(.bottom, 35)
+                                if extraction != "" {
+                                    Text("Extraction")
+                                        .font(.bigHeading)
+                                        .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                        .padding(.bottom, 10)
+                                    
+                                    Text("\(extraction)g")
+                                        .font(.infoText)
+                                        .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                        .padding(.bottom, 35)
+                                }
                             }
                             
                             if model.displayRecipe!.bloom != nil {
-                                DripRecipeDetail(name: "b")
+                                if model.displayRecipe!.bloom != "" {
+                                    DripRecipeDetail(name: "b")
+                                }
                             }
                             
                             if model.displayRecipe!.firstPour != nil {
-                                DripRecipeDetail(name: "f")
+                                if model.displayRecipe!.firstPour != "" {
+                                    DripRecipeDetail(name: "f")
+                                }
                             }
                             
                             if model.displayRecipe!.secondPour != nil {
-                                DripRecipeDetail(name: "s")
+                                if model.displayRecipe!.secondPour != "" {
+                                    DripRecipeDetail(name: "s")
+                                }
                             }
                             
                             if model.displayRecipe!.thirdPour != nil {
-                                DripRecipeDetail(name: "t")
+                                if model.displayRecipe!.thirdPour != "" {
+                                    DripRecipeDetail(name: "t")
+                                }
                             }
                             
                             if model.displayRecipe!.fourthPour != nil {
-                                DripRecipeDetail(name: "o")
+                                if model.displayRecipe!.fourthPour != "" {
+                                    DripRecipeDetail(name: "o")
+                                }
                             }
                         }
                     }
@@ -128,7 +154,7 @@ struct RecipeView: View {
                         HStack {
                             Spacer()
                             Button("Tap to add recipe") {
-                                //TODO
+                                newRecipe = Recipe(grinder: "", tool: "", amount: "", grindLevelLow: "", grindLevelHigh: "")
                             }
                             .buttonStyle(.bordered)
                             .foregroundStyle(colorScheme == .dark ? .white : .black)
@@ -141,7 +167,13 @@ struct RecipeView: View {
             .padding(.horizontal, 30)
         }
         .onAppear {
-            display = recipeExists( )
+            display = recipeExists()
+        }
+        .sheet(item: $newRecipe) { recipe in
+            let isEdit = recipe.grinder.trimmingCharacters(in: .whitespacesAndNewlines) != "" && recipe.tool.trimmingCharacters(in: .whitespacesAndNewlines) != ""
+            
+            EditRecipeView(recipe: recipe, isEditMode: isEdit, display: $display)
+                .presentationDetents([model.currentExtractionMode == "espresso" ? .fraction(0.5) : .fraction(1)])
         }
     }
     

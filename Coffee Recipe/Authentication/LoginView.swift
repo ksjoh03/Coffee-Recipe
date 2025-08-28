@@ -43,7 +43,7 @@ struct LoginView: View {
                 .padding(.bottom, 5)
             
             TextField("Required", text: $email)
-                .font(.featuredText)
+                .font(.mainText)
                 .padding(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)
@@ -61,7 +61,7 @@ struct LoginView: View {
                 .padding(.bottom, 5)
             
             SecureField("Required", text: $password)
-                .font(.featuredText)
+                .font(.mainText)
                 .padding(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)

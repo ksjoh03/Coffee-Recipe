@@ -73,7 +73,7 @@ struct HomeView: View {
                     }
                     .padding(.leading, 30)
                 }
-                else if model.data.grinders.isEmpty || model.data.grinders.isEmpty {
+                else if model.data.grinders.isEmpty || model.data.tools.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
                         Spacer()
                         Text("Add a grinder and tool to get started")
@@ -82,7 +82,7 @@ struct HomeView: View {
                             .padding(.bottom, 20)
                         
                         TextField("Grinder Name", text: $grinder)
-                            .font(.featuredText)
+                            .font(.mainText)
                             .padding(10)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 20)
@@ -92,7 +92,7 @@ struct HomeView: View {
                         
                         
                         TextField("Tool Name", text: $tool)
-                            .font(.featuredText)
+                            .font(.mainText)
                             .padding(10)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 20)
@@ -105,7 +105,6 @@ struct HomeView: View {
                             Button("Go") {
                                 model.addGrinder(grinder)
                                 model.addTool(tool)
-                                model.getData()
                                 grinder = ""
                                 tool = ""
                             }

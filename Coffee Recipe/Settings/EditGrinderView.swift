@@ -26,7 +26,7 @@ struct EditGrinderView: View {
                 .foregroundStyle(colorScheme == .dark ? .white : .black)
             HStack {
                 TextField("Grinder name", text: $grinderName)
-                    .font(.featuredText)
+                    .font(.mainText)
                     .padding(10)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20)

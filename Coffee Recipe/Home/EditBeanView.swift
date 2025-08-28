@@ -28,7 +28,7 @@ struct EditBeanView: View {
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
                 
                 TextField("Bean name", text: $beanName)
-                    .font(.featuredText)
+                    .font(.mainText)
                     .padding(10)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20)
@@ -101,7 +101,7 @@ struct EditBeanView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(beanName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && colorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(beanName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || colorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     
                     Spacer()
                     

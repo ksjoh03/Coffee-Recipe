@@ -13,6 +13,7 @@ extension Font {
     static var screenHeading = Font.system(size: 36, weight: .bold)
     static var bigHeading = Font.system(size: 20, weight: .bold)
     static var smallHeading = Font.system(size: 16, weight: .bold)
+    static var mainText = Font.system(size: 16)
     static var featuredText = Font.system(size: 12)
     static var regularText = Font.system(size: 10)
     
