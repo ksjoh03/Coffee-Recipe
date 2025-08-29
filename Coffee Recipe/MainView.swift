@@ -10,6 +10,8 @@ import FirebaseAuth
 
 struct MainView: View {
     
+    @Environment(CoffeeModel.self) var model
+    
     var body: some View {
         TabView {
             HomeView()
@@ -24,7 +26,11 @@ struct MainView: View {
                     Text("Settings")
                 }
         }
+        .task {
+            model.getData()
+        }
     }
+    
 }
 
 #Preview {
