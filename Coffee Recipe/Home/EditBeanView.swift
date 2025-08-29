@@ -101,6 +101,7 @@ struct EditBeanView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 20))
                     .disabled(beanName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || colorName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     
                     Spacer()
@@ -112,6 +113,7 @@ struct EditBeanView: View {
                             showConfirmation = true
                         }
                         .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 20))
                         .tint(.red)
                     }
                 }

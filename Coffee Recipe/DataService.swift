@@ -209,6 +209,17 @@ struct DataService {
         }
     }
     
+    static func deleteDocument(id: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).delete()
+                print("Document successfully removed!")
+            } catch {
+                print("Error removing document: \(error.localizedDescription)")
+            }
+        }
+    }
+    
     static func roasteryAsDictionary(_ object: Roastery) throws -> [String: Any] {
         let data = try JSONEncoder().encode(object)
         guard let dictionary = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] else {

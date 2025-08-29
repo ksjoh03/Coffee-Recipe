@@ -57,6 +57,7 @@ struct EditRoasteryView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 20))
                 .disabled(roasteryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             

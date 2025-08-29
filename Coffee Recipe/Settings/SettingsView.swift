@@ -15,14 +15,20 @@ struct SettingsView: View {
     
     @State var showGrinder = false
     @State var showTool = false
+    @State var showAccount = false
     
     var body: some View {
         @Bindable var model = model
         
         VStack(alignment: .leading, spacing: 0) {
-            Text("Settings")
+            Text("Hello, \n\(model.name)!")
                 .font(.screenHeading)
                 .foregroundStyle(colorScheme == .dark ? .white : .black)
+                .padding(.bottom, 10)
+            
+            Text("Your email: \(model.userEmail)")
+                .font(.featuredText)
+                .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
                 .padding(.bottom, 20)
             
             Divider()
@@ -87,7 +93,7 @@ struct SettingsView: View {
             
             
             Button {
-                // TODO
+                showAccount = true
             } label: {
                 HStack {
                     Text("Account Settings")
@@ -103,11 +109,13 @@ struct SettingsView: View {
                 .padding(.bottom, 20)
             
             
-            Text("Log Out")
-                .foregroundStyle(.red)
-                .onTapGesture {
-                    try? Auth.auth().signOut()
-                }
+            Button {
+                try? Auth.auth().signOut()
+            } label: {
+                Text("Log Out")
+                    .font(.smallHeading)
+                    .foregroundStyle(.red)
+            }
             
             Spacer()
         }
@@ -116,6 +124,10 @@ struct SettingsView: View {
         })
         .sheet(isPresented: $showTool, content: {
             ToolView()
+        })
+        .sheet(isPresented: $showAccount, content: {
+            AccountView()
+                .presentationDetents([.fraction(0.5)])
         })
         .padding(30)
     }

@@ -74,6 +74,7 @@ struct RecipeView: View {
                             newRecipe = model.displayRecipe
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 20))
                     }
                 }
                 .padding(.bottom, 25)
@@ -157,6 +158,7 @@ struct RecipeView: View {
                                 newRecipe = Recipe(grinder: "", tool: "", amount: "", grindLevelLow: "", grindLevelHigh: "")
                             }
                             .buttonStyle(.bordered)
+                            .buttonBorderShape(.roundedRectangle(radius: 20))
                             .foregroundStyle(colorScheme == .dark ? .white : .black)
                             Spacer()
                         }

@@ -109,6 +109,7 @@ struct HomeView: View {
                                 tool = ""
                             }
                             .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.roundedRectangle(radius: 20))
                             .disabled(grinder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || tool.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             Spacer()
                         }
@@ -128,6 +129,7 @@ struct HomeView: View {
                                 newRoastery = Roastery(name: "")
                             }
                             .buttonStyle(.bordered)
+                            .buttonBorderShape(.roundedRectangle(radius: 20))
                             .foregroundStyle(colorScheme == .dark ? .white : .black)
                             Spacer()
                         }

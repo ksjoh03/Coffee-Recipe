@@ -467,6 +467,7 @@ struct EditRecipeView: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 20))
                 .disabled(shouldDisable())
             }
             .padding(.horizontal, 30)

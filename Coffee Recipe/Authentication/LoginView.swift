@@ -50,7 +50,7 @@ struct LoginView: View {
                         .stroke(Color("Gray Text Box"))
                 )
                 .onChange(of: email) { oldValue, newValue in
-                   email = TextHelper.limitChars(email, limit: 60)
+                    email = TextHelper.limitChars(email, limit: 60)
                 }
                 .padding(.bottom, 15)
             
@@ -68,7 +68,7 @@ struct LoginView: View {
                         .stroke(Color("Gray Text Box"))
                 )
                 .onChange(of: password) { oldValue, newValue in
-                   password = TextHelper.limitChars(password, limit: 60)
+                    password = TextHelper.limitChars(password, limit: 60)
                 }
                 .padding(.bottom, 10)
             
@@ -78,6 +78,7 @@ struct LoginView: View {
                     loginUser()
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 20))
                 .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Spacer()
             }
@@ -105,20 +106,16 @@ struct LoginView: View {
     }
     
     func loginUser() {
-        Task {
-            do {
-                Auth.auth().signIn(withEmail: email, password: password) { result, error in
-                    if error != nil {
-                        errorMessage = error!.localizedDescription
-                        print(errorMessage)
-                        if errorMessage == "The supplied auth credential is malformed or has expired." {
-                            errorMessage = "This login information does not exist."
-                        }
-                    }
-                    else {
-                        // User is signed in
-                    }
+        Auth.auth().signIn(withEmail: email, password: password) { result, error in
+            if error != nil {
+                errorMessage = error!.localizedDescription
+                print(errorMessage)
+                if errorMessage == "The supplied auth credential is malformed or has expired." {
+                    errorMessage = "This login information does not exist."
                 }
+            }
+            else {
+                // User is signed in
             }
         }
     }

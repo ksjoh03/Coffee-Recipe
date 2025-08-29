@@ -54,6 +54,7 @@ struct EditGrinderView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 20))
                 .disabled(grinderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             

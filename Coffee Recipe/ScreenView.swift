@@ -32,8 +32,19 @@ struct ScreenView: View {
             }
         }
         .onAppear {
-            
             //Listen for the auth state change
+            Auth.auth().currentUser?.reload { error in
+                if error == nil {
+                    // Reload successful, the currentUser object is now updated.
+                    if let updatedEmail = Auth.auth().currentUser?.email {
+                        print("Email has been updated to: \(updatedEmail)")
+                    }
+                } else {
+                    // Handle the reload error
+                    print("Failed to reload user data.")
+                }
+            }
+            
             handle = Auth.auth().addStateDidChangeListener { auth, user in
                 // Check if user is logged in
                 if user != nil {
@@ -41,6 +52,10 @@ struct ScreenView: View {
                     // if so screen = [Content]
                     screen = ["Content"]
                     model.userId = user!.uid
+                    model.userEmail = user!.email!
+                    if let displayName = user!.displayName {
+                        model.name = displayName
+                    }
                 }
                 else {
                     // No user is signed in.

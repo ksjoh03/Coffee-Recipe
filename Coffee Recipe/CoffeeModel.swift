@@ -12,6 +12,8 @@ import SwiftUI
 class CoffeeModel: NSObject {
     
     var userId = ""
+    var userEmail = ""
+    var name = ""
     var data = Coffee()
     var currentRoastery: Roastery?
     var currentExtractionMode = ""
@@ -328,6 +330,12 @@ class CoffeeModel: NSObject {
             data.currentRoastery = newRoastery
             
             displayRecipe = newRecipe
+        }
+    }
+    
+    func deleteDocument() {
+        Task {
+            await DataService.deleteDocument(id: userId)
         }
     }
 }
