@@ -9,7 +9,8 @@ import Foundation
 import SwiftUI
 
 extension Font {
-    static var infoText = Font.system(size: 55, weight: .bold)
+    static var maxText = Font.system(size: 55, weight: .bold)
+    static var infoText = Font.system(size: 35, weight: .bold)
     static var screenHeading = Font.system(size: 36, weight: .bold)
     static var bigHeading = Font.system(size: 20, weight: .bold)
     static var smallHeading = Font.system(size: 16, weight: .bold)

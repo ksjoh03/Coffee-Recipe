@@ -17,23 +17,23 @@ struct Recipe: Identifiable, Codable, Equatable {
     let grindLevelHigh: String
     let extraction: String?
     let bloom: String?
-    let bloomTimeMin: String?
-    let bloomTimeSec: String?
+    var bloomTimeMin: String?
+    var bloomTimeSec: String?
     let firstPour: String?
-    let firstPourTimeMin: String?
-    let firstPourTimeSec: String?
+    var firstPourTimeMin: String?
+    var firstPourTimeSec: String?
     let secondPour: String?
-    let secondPourTimeMin: String?
-    let secondPourTimeSec: String?
+    var secondPourTimeMin: String?
+    var secondPourTimeSec: String?
     let thirdPour: String?
-    let thirdPourTimeMin: String?
-    let thirdPourTimeSec: String?
+    var thirdPourTimeMin: String?
+    var thirdPourTimeSec: String?
     let fourthPour: String?
-    let fourthPourTimeMin: String?
-    let fourthPourTimeSec: String?
+    var fourthPourTimeMin: String?
+    var fourthPourTimeSec: String?
     let fifthPour: String?
-    let fifthPourTimeMin: String?
-    let fifthPourTimeSec: String?
+    var fifthPourTimeMin: String?
+    var fifthPourTimeSec: String?
     
     enum CodingKeys: String, CodingKey {
         case grinder

@@ -399,6 +399,7 @@ class CoffeeModel: NSObject {
             currentRoastery = newRoastery
             data.currentRoastery = newRoastery
             
+            selectedBean = newRoastery.beans[location]
             displayRecipe = newRecipe
         }
     }

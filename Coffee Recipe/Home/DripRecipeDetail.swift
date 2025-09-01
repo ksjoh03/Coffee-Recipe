@@ -13,32 +13,40 @@ struct DripRecipeDetail: View {
     @Environment(CoffeeModel.self) private var model
     
     var name: String
+    var tag: Int
     
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
                 Text(titleString(for: name))
                     .font(.bigHeading)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
                     .padding(.bottom, 10)
                 
-                Text(amountString(for: name))
-                    .font(.infoText)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                HStack {
+                    Text(amountString(for: name))
+                        .font(.infoText)
+                        .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
+                        .padding(.trailing, 10)
+                    
+                    Text(combinedAmountString(for: name))
+                        .font(.infoText)
+                        .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
+                }
             }
-            .frame(width: 150, alignment: .leading)
+            .frame(width: 200, alignment: .leading)
             .padding(.trailing, 30)
             
             
             VStack(alignment: .leading, spacing: 0) {
                 Text("Time")
                     .font(.bigHeading)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
                     .padding(.bottom, 10)
                 
                 Text(timeString(for: name))
                     .font(.infoText)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
             }
         }
         .padding(.bottom, 35)
@@ -72,6 +80,39 @@ struct DripRecipeDetail: View {
         return "\(amount)g"
     }
     
+    private func combinedAmountString(for name: String) -> String {
+        // Helper to safely convert string to int
+        func intValue(_ str: String?) -> Int {
+            return Int(str ?? "0") ?? 0
+        }
+
+        let recipe = model.displayRecipe
+        let bloom = intValue(recipe?.bloom)
+        let first = intValue(recipe?.firstPour)
+        let second = intValue(recipe?.secondPour)
+        let third = intValue(recipe?.thirdPour)
+        let fourth = intValue(recipe?.fourthPour)
+        let fifth = intValue(recipe?.fifthPour)
+
+        let total: Int
+        switch name {
+        case "b":
+            total = bloom
+        case "f":
+            total = bloom + first
+        case "s":
+            total = bloom + first + second
+        case "t":
+            total = bloom + first + second + third
+        case "o":
+            total = bloom + first + second + third + fourth
+        default:
+            total = bloom + first + second + third + fourth + fifth
+        }
+
+        return "\(total)g"
+    }
+    
     private func timeString(for name: String) -> String {
         let minutes: String
         let seconds: Int
@@ -100,5 +141,5 @@ struct DripRecipeDetail: View {
 }
 
 #Preview {
-    DripRecipeDetail(name: "bloom")
+    DripRecipeDetail(name: "bloom", tag: 0)
 }
