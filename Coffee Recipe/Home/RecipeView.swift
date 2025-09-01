@@ -87,7 +87,7 @@ struct RecipeView: View {
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 10)
                             
-                            Text("\(model.displayRecipe!.amount)g")
+                            Text("\(model.displayRecipe?.amount ?? "N/A")g")
                                 .font(.infoText)
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 35)
@@ -97,7 +97,7 @@ struct RecipeView: View {
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 10)
                             
-                            Text("\(model.displayRecipe!.grindLevelLow) - \(model.displayRecipe!.grindLevelHigh)")
+                            Text("\(model.displayRecipe?.grindLevelLow ?? "N/A") - \(model.displayRecipe?.grindLevelHigh ?? "N/A")")
                                 .font(.infoText)
                                 .foregroundStyle(colorScheme == .dark ? .white : .black)
                                 .padding(.bottom, 35)

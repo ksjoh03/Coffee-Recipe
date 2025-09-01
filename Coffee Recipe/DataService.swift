@@ -68,6 +68,17 @@ struct DataService {
         }
     }
     
+    static func editData(data: Coffee, id: String, mode currentExtractionMode: String) async {
+        Task {
+            do {
+                try await db.collection("users").document(id).updateData(["\(currentExtractionMode)" : coffeeAsDictionary(data)])
+            }
+            catch {
+                print("Error occured while updating data: \(error.localizedDescription)")
+            }
+        }
+    }
+    
     static func addGrinder(_ grinder: String, id: String, mode currentExtractionMode: String) async {
         Task {
             do {
@@ -84,18 +95,6 @@ struct DataService {
         Task {
             do {
                 try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentGrinder" : grinder])
-            }
-            catch {
-                print("Error occured while updating data: \(error.localizedDescription)")
-            }
-        }
-    }
-    
-    static func editGrinder(oldGrinder: String, newGrinder: String, id: String, mode currentExtractionMode: String) async {
-        Task {
-            do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayRemove([oldGrinder])])
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).grinders" : FieldValue.arrayUnion([newGrinder])])
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -130,19 +129,6 @@ struct DataService {
         Task {
             do {
                 try await db.collection("users").document(id).updateData(["\(currentExtractionMode).currentTool" : tool])
-            }
-            catch {
-                print("Error occured while updating data: \(error.localizedDescription)")
-            }
-        }
-    }
-    
-    static func editTool(oldTool: String, newTool: String, id: String, mode currentExtractionMode: String) async {
-        Task {
-            do {
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayRemove([oldTool])])
-                try await db.collection("users").document(id).updateData(["\(currentExtractionMode).tools" : FieldValue.arrayUnion([newTool])])
-                
             }
             catch {
                 print("Error occured while updating data: \(error.localizedDescription)")
@@ -221,6 +207,14 @@ struct DataService {
     }
     
     static func roasteryAsDictionary(_ object: Roastery) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(object)
+        guard let dictionary = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] else {
+            throw NSError() // Handle error appropriately
+        }
+        return dictionary
+    }
+    
+    static func coffeeAsDictionary(_ object: Coffee) throws -> [String: Any] {
         let data = try JSONEncoder().encode(object)
         guard let dictionary = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] else {
             throw NSError() // Handle error appropriately

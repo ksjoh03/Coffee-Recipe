@@ -22,7 +22,7 @@ struct DripRecipeDetail: View {
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
                     .padding(.bottom, 10)
                 
-                Text("\(name == "b" ? model.displayRecipe!.bloom! : name == "f" ? model.displayRecipe!.firstPour! : name == "s" ? model.displayRecipe!.secondPour! : name == "t" ? model.displayRecipe!.thirdPour! : model.displayRecipe!.fourthPour!)g")
+                Text("\(name == "b" ? model.displayRecipe?.bloom ?? "N/A" : name == "f" ? model.displayRecipe?.firstPour ?? "N/A" : name == "s" ? model.displayRecipe?.secondPour  ?? "N/A" : name == "t" ? model.displayRecipe?.thirdPour ?? "N/A" : model.displayRecipe?.fourthPour  ?? "N/A")g")
                     .font(.infoText)
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
             }
@@ -36,7 +36,7 @@ struct DripRecipeDetail: View {
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
                     .padding(.bottom, 10)
                 
-                Text("\(name == "b" ? model.displayRecipe!.bloomTimeMin! : name == "f" ? model.displayRecipe!.firstPourTimeMin! : name == "s" ? model.displayRecipe!.secondPourTimeMin! : name == "t" ? model.displayRecipe!.thirdPourTimeMin! : model.displayRecipe!.fourthPourTimeMin!):\(Int(name == "b" ? model.displayRecipe!.bloomTimeSec! : name == "f" ? model.displayRecipe!.firstPourTimeSec! : name == "s" ? model.displayRecipe!.secondPourTimeSec! : name == "t" ? model.displayRecipe!.thirdPourTimeSec! : model.displayRecipe!.fourthPourTimeSec!)! < 10 ? "0" : "")\(name == "b" ? model.displayRecipe!.bloomTimeSec! : name == "f" ? model.displayRecipe!.firstPourTimeSec! : name == "s" ? model.displayRecipe!.secondPourTimeSec! : name == "t" ? model.displayRecipe!.thirdPourTimeSec! : model.displayRecipe!.fourthPourTimeSec!)")
+                Text("\(name == "b" ? model.displayRecipe?.bloomTimeMin ?? "0" : name == "f" ? model.displayRecipe?.firstPourTimeMin ?? "0" : name == "s" ? model.displayRecipe?.secondPourTimeMin ?? "0" : name == "t" ? model.displayRecipe?.thirdPourTimeMin ?? "0" : model.displayRecipe?.fourthPourTimeMin ?? "0"):\(Int(name == "b" ? model.displayRecipe?.bloomTimeSec ?? "0" : name == "f" ? model.displayRecipe?.firstPourTimeSec ?? "0" : name == "s" ? model.displayRecipe?.secondPourTimeSec ?? "0" : name == "t" ? model.displayRecipe?.thirdPourTimeSec ?? "0" : model.displayRecipe?.fourthPourTimeSec ?? "0")! < 10 ? "0" : "")\(name == "b" ? model.displayRecipe?.bloomTimeSec ?? "0" : name == "f" ? model.displayRecipe?.firstPourTimeSec ?? "0" : name == "s" ? model.displayRecipe?.secondPourTimeSec ?? "0" : name == "t" ? model.displayRecipe?.thirdPourTimeSec ?? "0" : model.displayRecipe?.fourthPourTimeSec ?? "0")")
                     .font(.infoText)
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
             }

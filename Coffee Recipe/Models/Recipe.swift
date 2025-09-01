@@ -10,8 +10,8 @@ import Foundation
 struct Recipe: Identifiable, Codable, Equatable {
     
     let id = UUID()
-    let grinder: String
-    let tool: String
+    var grinder: String
+    var tool: String
     let amount: String
     let grindLevelLow: String
     let grindLevelHigh: String

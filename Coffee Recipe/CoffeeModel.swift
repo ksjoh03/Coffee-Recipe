@@ -58,16 +58,46 @@ class CoffeeModel: NSObject {
     }
     
     func editGrinder(oldGrinder: String, newGrinder: String) {
-        Task {
-            await DataService.editGrinder(oldGrinder: oldGrinder, newGrinder: newGrinder, id: userId, mode: currentExtractionMode)
-            if let index = data.grinders.firstIndex(of: oldGrinder) {
-                data.grinders.remove(at: index)
+        var newData = Coffee()
+        newData.roasteries = data.roasteries
+        newData.currentRoastery = data.currentRoastery
+        newData.currentGrinder = data.currentGrinder
+        newData.currentTool = data.currentTool
+        newData.grinders = data.grinders
+        newData.tools = data.tools
+        
+        
+        for (roasteryIndex, roastery) in newData.roasteries.enumerated() {
+            for (beanIndex, bean) in roastery.beans.enumerated() {
+                for (recipeIndex, recipe) in bean.recipes.enumerated() {
+                    if recipe.grinder == oldGrinder {
+                        newData.roasteries[roasteryIndex].beans[beanIndex].recipes[recipeIndex].grinder = newGrinder
+                    }
+                }
             }
             
-            data.grinders.append(newGrinder)
-            if data.currentGrinder == oldGrinder {
-                updateCurrentGrinder(newGrinder)
+            if let currentRoasteryToChange = newData.currentRoastery {
+                if currentRoasteryToChange.name == roastery.name {
+                    newData.currentRoastery = newData.roasteries[roasteryIndex]
+                }
             }
+        }
+        
+        if let index = newData.grinders.firstIndex(of: oldGrinder) {
+            newData.grinders.remove(at: index)
+        }
+        
+        newData.grinders.append(newGrinder)
+        
+        if newData.currentGrinder == oldGrinder {
+            newData.currentGrinder = newGrinder
+        }
+        
+        Task {
+            await DataService.editData(data: newData, id: userId, mode: currentExtractionMode)
+            
+            data = newData
+            currentRoastery = newData.currentRoastery
         }
     }
     
@@ -105,16 +135,46 @@ class CoffeeModel: NSObject {
     }
     
     func editTool(oldTool: String, newTool: String) {
-        Task {
-            await DataService.editTool(oldTool: oldTool, newTool: newTool, id: userId, mode: currentExtractionMode)
-            if let index = data.tools.firstIndex(of: oldTool) {
-                data.tools.remove(at: index)
+        var newData = Coffee()
+        newData.roasteries = data.roasteries
+        newData.currentRoastery = data.currentRoastery
+        newData.currentGrinder = data.currentGrinder
+        newData.currentTool = data.currentTool
+        newData.grinders = data.grinders
+        newData.tools = data.tools
+        
+        
+        for (roasteryIndex, roastery) in newData.roasteries.enumerated() {
+            for (beanIndex, bean) in roastery.beans.enumerated() {
+                for (recipeIndex, recipe) in bean.recipes.enumerated() {
+                    if recipe.tool == oldTool {
+                        newData.roasteries[roasteryIndex].beans[beanIndex].recipes[recipeIndex].tool = newTool
+                    }
+                }
             }
             
-            data.tools.append(newTool)
-            if data.currentTool == oldTool {
-                updateCurrentTool(newTool)
+            if let currentRoasteryToChange = newData.currentRoastery {
+                if currentRoasteryToChange.name == roastery.name {
+                    newData.currentRoastery = newData.roasteries[roasteryIndex]
+                }
             }
+        }
+        
+        if let index = newData.tools.firstIndex(of: oldTool) {
+            newData.tools.remove(at: index)
+        }
+        
+        newData.tools.append(newTool)
+        
+        if newData.currentTool == oldTool {
+            newData.currentTool = newTool
+        }
+        
+        Task {
+            await DataService.editData(data: newData, id: userId, mode: currentExtractionMode)
+            
+            data = newData
+            currentRoastery = newData.currentRoastery
         }
     }
     
@@ -192,6 +252,7 @@ class CoffeeModel: NSObject {
             for (index, roastery) in data.roasteries.enumerated() {
                 if roastery.name == currentRoastery!.name {
                     data.roasteries[index].beans.append(Bean(name: beanName, color: colorName))
+                    break
                 }
             }
         }
@@ -201,6 +262,7 @@ class CoffeeModel: NSObject {
         var oldRoastery = Roastery(name: currentRoastery!.name)
         var newRoastery = Roastery(name: currentRoastery!.name)
         oldRoastery.beans = currentRoastery!.beans
+        newRoastery.beans = currentRoastery!.beans
         
         for (index, bean) in newRoastery.beans.enumerated() {
             if bean.name == oldBean.name {
@@ -209,13 +271,14 @@ class CoffeeModel: NSObject {
             }
         }
         
-        newRoastery.beans = currentRoastery!.beans + [newBean]
+        newRoastery.beans.append(newBean)
         
         Task {
             await DataService.editBeanAndRecipe(oldRoastery: oldRoastery, newRoastery: newRoastery, id: userId, mode: currentExtractionMode)
             for (index, roastery) in data.roasteries.enumerated() {
                 if roastery.name == currentRoastery!.name {
                     data.roasteries.remove(at: index)
+                    break
                 }
             }
 
@@ -235,6 +298,8 @@ class CoffeeModel: NSObject {
         for (index, beanName) in newRoastery.beans.enumerated() {
             if beanName.name == bean.name {
                 newRoastery.beans.remove(at: index)
+                break
+                
             }
         }
         
@@ -244,6 +309,7 @@ class CoffeeModel: NSObject {
             for (index, roastery) in data.roasteries.enumerated() {
                 if roastery.name == currentRoastery!.name {
                     data.roasteries.remove(at: index)
+                    break
                 }
             }
             
@@ -275,6 +341,7 @@ class CoffeeModel: NSObject {
             if beanObject.name == bean {
                 newRoastery.beans[index].recipes.append(recipe)
                 location = index
+                break
             }
         }
         
@@ -286,6 +353,7 @@ class CoffeeModel: NSObject {
             for (index, roastery) in data.roasteries.enumerated() {
                 if roastery.name == currentRoastery!.name {
                     data.roasteries[index].beans[location].recipes.append(recipe)
+                    break
                 }
             }
             
@@ -304,6 +372,7 @@ class CoffeeModel: NSObject {
         for (index, beanObject) in newRoastery.beans.enumerated() {
             if beanObject.name == bean {
                 location = index
+                break
             }
         }
         
@@ -321,6 +390,7 @@ class CoffeeModel: NSObject {
             for (index, roastery) in data.roasteries.enumerated() {
                 if roastery.name == currentRoastery!.name {
                     data.roasteries.remove(at: index)
+                    break
                 }
             }
 
