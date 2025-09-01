@@ -36,6 +36,9 @@ struct EditRecipeView: View {
     @State private var fourthPour: String = ""
     @State private var fourthPourTimeMin: String = ""
     @State private var fourthPourTimeSec: String = ""
+    @State private var fifthPour: String = ""
+    @State private var fifthPourTimeMin: String = ""
+    @State private var fifthPourTimeSec: String = ""
     
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -451,11 +454,75 @@ struct EditRecipeView: View {
                             }
                         }
                     }
+                    .padding(.bottom, 10)
+                    
+                    HStack {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("5th Pour:")
+                                .font(.smallHeading)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                .padding(.bottom, 5)
+                            
+                            HStack {
+                                TextField("", text: $fifthPour)
+                                    .keyboardType(.numberPad)
+                                    .font(.mainText)
+                                    .padding(10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 20)
+                                            .stroke(Color("Gray Text Box"))
+                                    )
+                                    .frame(width: 60)
+                                    .onChange(of: fifthPour) { oldValue, newValue in
+                                        fifthPour = TextHelper.limitChars(fifthPour, limit: 4)
+                                    }
+                                Text("g")
+                                    .font(.mainText)
+                            }
+                        }
+                        .padding(.trailing, 40)
+                        
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Time:")
+                                .font(.smallHeading)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                .padding(.bottom, 5)
+                            
+                            HStack {
+                                TextField("", text: $fifthPourTimeMin)
+                                    .keyboardType(.numberPad)
+                                    .font(.mainText)
+                                    .padding(10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 20)
+                                            .stroke(Color("Gray Text Box"))
+                                    )
+                                    .frame(width: 60)
+                                    .onChange(of: fifthPourTimeMin) { oldValue, newValue in
+                                        fifthPourTimeMin = TextHelper.limitChars(fifthPourTimeMin, limit: 2)
+                                    }
+                                Text(" : ")
+                                    .font(.mainText)
+                                TextField("", text: $fifthPourTimeSec)
+                                    .keyboardType(.numberPad)
+                                    .font(.mainText)
+                                    .padding(10)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 20)
+                                            .stroke(Color("Gray Text Box"))
+                                    )
+                                    .frame(width: 60)
+                                    .onChange(of: fifthPourTimeSec) { oldValue, newValue in
+                                        fifthPourTimeSec = TextHelper.limitChars(fifthPourTimeSec, limit: 2)
+                                    }
+                            }
+                        }
+                    }
                     .padding(.bottom, 20)
                 }
                 
                 Button(isEditMode ? "Save" : "Add") {
-                    let newRecipe = Recipe(grinder: model.data.currentGrinder!, tool: model.data.currentTool!, amount: amount, grindLevelLow: grindLevelLow, grindLevelHigh: grindLevelHigh, extraction: extraction, bloom: bloom, bloomTimeMin: bloomTimeMin, bloomTimeSec: bloomTimeSec, firstPour: firstPour, firstPourTimeMin: firstPourTimeMin, firstPourTimeSec: firstPourTimeSec, secondPour: secondPour, secondPourTimeMin: secondPourTimeMin, secondPourTimeSec: secondPourTimeSec, thirdPour: thirdPour, thirdPourTimeMin: thirdPourTimeMin, thirdPourTimeSec: thirdPourTimeSec, fourthPour: fourthPour, fourthPourTimeMin: fourthPourTimeMin, fourthPourTimeSec: fourthPourTimeSec)
+                    let newRecipe = Recipe(grinder: model.data.currentGrinder!, tool: model.data.currentTool!, amount: amount, grindLevelLow: grindLevelLow, grindLevelHigh: grindLevelHigh, extraction: extraction, bloom: bloom, bloomTimeMin: bloomTimeMin, bloomTimeSec: bloomTimeSec, firstPour: firstPour, firstPourTimeMin: firstPourTimeMin, firstPourTimeSec: firstPourTimeSec, secondPour: secondPour, secondPourTimeMin: secondPourTimeMin, secondPourTimeSec: secondPourTimeSec, thirdPour: thirdPour, thirdPourTimeMin: thirdPourTimeMin, thirdPourTimeSec: thirdPourTimeSec, fourthPour: fourthPour, fourthPourTimeMin: fourthPourTimeMin, fourthPourTimeSec: fourthPourTimeSec, fifthPour: fifthPour, fifthPourTimeMin: fifthPourTimeMin, fifthPourTimeSec: fifthPourTimeSec)
                     
                     if isEditMode {
                         model.editRecipe(oldRecipe: recipe, newRecipe: newRecipe, bean: model.selectedBean!.name)
@@ -524,6 +591,15 @@ struct EditRecipeView: View {
                 if recipe.fourthPourTimeSec != nil {
                     fourthPourTimeSec = recipe.fourthPourTimeSec!
                 }
+                if recipe.fifthPour != nil {
+                    fifthPour = recipe.fifthPour!
+                }
+                if recipe.fifthPourTimeMin != nil {
+                    fifthPourTimeMin = recipe.fifthPourTimeMin!
+                }
+                if recipe.fifthPourTimeSec != nil {
+                    fifthPourTimeSec = recipe.fifthPourTimeSec!
+                }
             }
         }
         
@@ -558,6 +634,11 @@ struct EditRecipeView: View {
             }
             if !fourthPour.isEmpty {
                 if fourthPourTimeMin.isEmpty || fourthPourTimeSec.isEmpty {
+                    groupFilled = false
+                }
+            }
+            if !fifthPour.isEmpty {
+                if fifthPourTimeMin.isEmpty || fifthPourTimeSec.isEmpty {
                     groupFilled = false
                 }
             }

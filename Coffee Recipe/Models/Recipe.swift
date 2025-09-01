@@ -31,6 +31,9 @@ struct Recipe: Identifiable, Codable, Equatable {
     let fourthPour: String?
     let fourthPourTimeMin: String?
     let fourthPourTimeSec: String?
+    let fifthPour: String?
+    let fifthPourTimeMin: String?
+    let fifthPourTimeSec: String?
     
     enum CodingKeys: String, CodingKey {
         case grinder
@@ -54,6 +57,9 @@ struct Recipe: Identifiable, Codable, Equatable {
         case fourthPour
         case fourthPourTimeMin
         case fourthPourTimeSec
+        case fifthPour
+        case fifthPourTimeMin
+        case fifthPourTimeSec
     }
 }
 
@@ -80,5 +86,8 @@ extension Recipe {
         self.fourthPour = nil
         self.fourthPourTimeMin = nil
         self.fourthPourTimeSec = nil
+        self.fifthPour = nil
+        self.fifthPourTimeMin = nil
+        self.fifthPourTimeSec = nil
     }
 }

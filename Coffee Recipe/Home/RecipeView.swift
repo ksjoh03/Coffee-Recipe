@@ -116,33 +116,39 @@ struct RecipeView: View {
                                 }
                             }
                             
-                            if model.displayRecipe!.bloom != nil {
+                            if model.displayRecipe?.bloom != nil {
                                 if model.displayRecipe!.bloom != "" {
                                     DripRecipeDetail(name: "b")
                                 }
                             }
                             
-                            if model.displayRecipe!.firstPour != nil {
+                            if model.displayRecipe?.firstPour != nil {
                                 if model.displayRecipe!.firstPour != "" {
                                     DripRecipeDetail(name: "f")
                                 }
                             }
                             
-                            if model.displayRecipe!.secondPour != nil {
+                            if model.displayRecipe?.secondPour != nil {
                                 if model.displayRecipe!.secondPour != "" {
                                     DripRecipeDetail(name: "s")
                                 }
                             }
                             
-                            if model.displayRecipe!.thirdPour != nil {
+                            if model.displayRecipe?.thirdPour != nil {
                                 if model.displayRecipe!.thirdPour != "" {
                                     DripRecipeDetail(name: "t")
                                 }
                             }
                             
-                            if model.displayRecipe!.fourthPour != nil {
+                            if model.displayRecipe?.fourthPour != nil {
                                 if model.displayRecipe!.fourthPour != "" {
                                     DripRecipeDetail(name: "o")
+                                }
+                            }
+                            
+                            if model.displayRecipe?.fifthPour != nil {
+                                if model.displayRecipe!.fifthPour != "" {
+                                    DripRecipeDetail(name: "i")
                                 }
                             }
                         }
