@@ -160,14 +160,14 @@ struct RecipeView: View {
                                     .foregroundStyle(colorScheme == .dark ? .white : .black)
                                     .padding(.bottom, 35)
                                 
-                                if let extraction = model.displayRecipe!.extraction {
-                                    if extraction != "" {
+                                if model.displayRecipe?.extraction != nil {
+                                    if model.displayRecipe!.extraction != "" {
                                         Text("Extraction")
                                             .font(.bigHeading)
                                             .foregroundStyle(colorScheme == .dark ? .white : .black)
                                             .padding(.bottom, 10)
                                         
-                                        Text("\(extraction)g")
+                                        Text("\(model.displayRecipe!.extraction!)g")
                                             .font(.infoText)
                                             .foregroundStyle(colorScheme == .dark ? .white : .black)
                                             .padding(.bottom, 35)
