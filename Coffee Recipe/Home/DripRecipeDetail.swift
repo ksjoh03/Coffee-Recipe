@@ -23,12 +23,22 @@ struct DripRecipeDetail: View {
                     .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
                     .padding(.bottom, 10)
                 
-                HStack {
+                HStack(alignment: .bottom, spacing: 0) {
+                    Text("+")
+                        .font(.system(size: 10))
+                        .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
+                        .padding(.bottom, 7)
                     Text(amountString(for: name))
-                        .font(.infoText)
+                        .font(.bigHeading)
                         .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
                         .padding(.trailing, 10)
+                        .padding(.bottom, 4)
                     
+                    Text("=")
+                        .font(.system(size: 10))
+                        .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
+                        .padding(.bottom, 7)
+                        .padding(.trailing, 2)
                     Text(combinedAmountString(for: name))
                         .font(.infoText)
                         .foregroundStyle(tag == 0 ? (colorScheme == .dark ? .white : .black) : tag == 1 ? .green : .gray)
