@@ -13,6 +13,7 @@ struct TimerButtonView: View {
     
     var mode: String
     var amount: String
+    var time: String
     
     var body: some View {
         HStack {
@@ -27,6 +28,11 @@ struct TimerButtonView: View {
                     .padding(.bottom, 20)
                 
                 Text("\(amount)g")
+                    .font(.maxText)
+                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .padding(.bottom, 20)
+                
+                Text("\(time)s")
                     .font(.maxText)
                     .foregroundStyle(colorScheme == .dark ? .white : .black)
                                      

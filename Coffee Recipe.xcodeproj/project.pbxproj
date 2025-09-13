@@ -59,6 +59,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1B80A4BB2E54076500EA9063 /* Build configuration list for PBXNativeTarget "Coffee Recipe" */;
 			buildPhases = (
+				1B657F2C2E7247CA0067454E /* ShellScript */,
 				1B80A4AC2E54076400EA9063 /* Sources */,
 				1B80A4AD2E54076400EA9063 /* Frameworks */,
 				1B80A4AE2E54076400EA9063 /* Resources */,
@@ -126,6 +127,26 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		1B657F2C2E7247CA0067454E /* ShellScript */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 12;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\n# Only run for Release builds\nif [ \"${CONFIGURATION}\" != \"Release\" ]; then\n  exit 0\nfi\n\n# Path to Crashlytics upload-symbols (SPM)\nUPLOAD_SYMBOLS=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\n\n# Path to GoogleService-Info.plist\nGSP=\"${SRCROOT}/Coffee Recipe/GoogleService-Info.plist\"\n\n# Check that the plist exists\nif [ ! -f \"$GSP\" ]; then\n  echo \"error: GoogleService-Info.plist not found at $GSP\"\n  exit 1\nfi\n\n# Find the latest xcarchive in the Archives folder\nARCHIVE_DIR=\"${HOME}/Library/Developer/Xcode/Archives\"\nLATEST_ARCHIVE=$(ls -td \"$ARCHIVE_DIR\"/*/*.xcarchive | head -n 1)\n\nif [ -z \"$LATEST_ARCHIVE\" ]; then\n  echo \"error: No xcarchive found in $ARCHIVE_DIR\"\n  exit 1\nfi\n\n# Get the dSYMs folder\nDSYM_DIR=\"$LATEST_ARCHIVE/dSYMs\"\n\nif [ ! -d \"$DSYM_DIR\" ]; then\n  echo \"error: No dSYMs folder found in $LATEST_ARCHIVE\"\n  exit 1\nfi\n\n# Run upload-symbols\nfind \"$DSYM_DIR\" -maxdepth 1 -type d -name \"*.app.dSYM\" -exec \"$UPLOAD_SYMBOLS\" -gsp \"$GSP\" -p ios \"{}\" \\;\n\necho \"✅ Crashlytics dSYMs uploaded from $DSYM_DIR\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		1B80A4AC2E54076400EA9063 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -171,7 +192,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = BVEAGR68T2;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

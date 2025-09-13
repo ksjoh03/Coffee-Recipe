@@ -239,7 +239,7 @@ struct RecipeView: View {
                     startBloomTimer = true
                     bloomTag = 1
                 } label: {
-                    TimerButtonView(mode: "bloom", amount: model.displayRecipe?.bloom ?? "N/A")
+                    TimerButtonView(mode: "bloom", amount: model.displayRecipe?.bloom ?? "N/A", time: model.displayRecipe?.bloomTime ?? "0")
                 }
 
             }
@@ -250,7 +250,7 @@ struct RecipeView: View {
                     startFirstTimer = true
                     firstTag = 1
                 } label: {
-                    TimerButtonView(mode: "first pour", amount: model.displayRecipe?.firstPour ?? "N/A")
+                    TimerButtonView(mode: "first pour", amount: model.displayRecipe?.firstPour ?? "N/A", time: model.displayRecipe?.firstPourTime ?? "0")
                 }
 
             }
@@ -260,7 +260,7 @@ struct RecipeView: View {
                     startSecondTimer = true
                     secondTag = 1
                 } label: {
-                    TimerButtonView(mode: "second pour", amount: model.displayRecipe?.secondPour ?? "N/A")
+                    TimerButtonView(mode: "second pour", amount: model.displayRecipe?.secondPour ?? "N/A", time: model.displayRecipe?.secondPourTime ?? "0")
                 }
 
             }
@@ -270,7 +270,7 @@ struct RecipeView: View {
                     startThirdTimer = true
                     thirdTag = 1
                 } label: {
-                    TimerButtonView(mode: "third pour", amount: model.displayRecipe?.thirdPour ?? "N/A")
+                    TimerButtonView(mode: "third pour", amount: model.displayRecipe?.thirdPour ?? "N/A", time: model.displayRecipe?.thirdPourTime ?? "0")
                 }
 
             }
@@ -280,7 +280,7 @@ struct RecipeView: View {
                     startFourthTimer = true
                     fourthTag = 1
                 } label: {
-                    TimerButtonView(mode: "fourth pour", amount: model.displayRecipe?.fourthPour ?? "N/A")
+                    TimerButtonView(mode: "fourth pour", amount: model.displayRecipe?.fourthPour ?? "N/A", time: model.displayRecipe?.fourthPourTime ?? "0")
                 }
             }
             if self.showFifth {
@@ -289,7 +289,7 @@ struct RecipeView: View {
                     startFifthTimer = true
                     fifthTag = 1
                 } label: {
-                    TimerButtonView(mode: "fifth pour", amount: model.displayRecipe?.fifthPour ?? "N/A")
+                    TimerButtonView(mode: "fifth pour", amount: model.displayRecipe?.fifthPour ?? "N/A", time: model.displayRecipe?.fifthPourTime ?? "0")
                 }
             }
             
@@ -333,11 +333,10 @@ struct RecipeView: View {
         .onReceive(timer) { time in
             if model.displayRecipe != nil {
                 if self.startBloomTimer {
-                    var bloomTime = Int(model.displayRecipe!.bloomTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.bloomTimeSec ?? "0")!
+                    var bloomTime = Int(model.displayRecipe!.bloomTime ?? "0")!
                     if bloomTime > 0 {
                         bloomTime -= 1
-                        model.displayRecipe!.bloomTimeMin = String(bloomTime / 60)
-                        model.displayRecipe!.bloomTimeSec = String(bloomTime % 60)
+                        model.displayRecipe!.bloomTime = String(bloomTime)
                     }
                     else {
                         self.startBloomTimer = false
@@ -356,11 +355,10 @@ struct RecipeView: View {
                     }
                 }
                 if self.startFirstTimer {
-                    var firstTime = Int(model.displayRecipe!.firstPourTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.firstPourTimeSec ?? "0")!
+                    var firstTime = Int(model.displayRecipe!.firstPourTime ?? "0")!
                     if firstTime > 0 {
                         firstTime -= 1
-                        model.displayRecipe!.firstPourTimeMin = String(firstTime / 60)
-                        model.displayRecipe!.firstPourTimeSec = String(firstTime % 60)
+                        model.displayRecipe!.firstPourTime = String(firstTime)
                     }
                     else {
                         self.startFirstTimer = false
@@ -379,11 +377,10 @@ struct RecipeView: View {
                     }
                 }
                 if self.startSecondTimer {
-                    var secondTime = Int(model.displayRecipe!.secondPourTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.secondPourTimeSec ?? "0")!
+                    var secondTime = Int(model.displayRecipe!.secondPourTime ?? "0")!
                     if secondTime > 0 {
                         secondTime -= 1
-                        model.displayRecipe!.secondPourTimeMin = String(secondTime / 60)
-                        model.displayRecipe!.secondPourTimeSec = String(secondTime % 60)
+                        model.displayRecipe!.secondPourTime = String(secondTime)
                     }
                     else {
                         self.startSecondTimer = false
@@ -402,11 +399,10 @@ struct RecipeView: View {
                     }
                 }
                 if self.startThirdTimer {
-                    var thirdTime = Int(model.displayRecipe!.thirdPourTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.thirdPourTimeSec ?? "0")!
+                    var thirdTime = Int(model.displayRecipe!.thirdPourTime ?? "0")!
                     if thirdTime > 0 {
                         thirdTime -= 1
-                        model.displayRecipe!.thirdPourTimeMin = String(thirdTime / 60)
-                        model.displayRecipe!.thirdPourTimeSec = String(thirdTime % 60)
+                        model.displayRecipe!.thirdPourTime = String(thirdTime)
                     }
                     else {
                         self.startThirdTimer = false
@@ -425,11 +421,10 @@ struct RecipeView: View {
                     }
                 }
                 if self.startFourthTimer {
-                    var fourthTime = Int(model.displayRecipe!.fourthPourTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.fourthPourTimeSec ?? "0")!
+                    var fourthTime = Int(model.displayRecipe!.fourthPourTime ?? "0")!
                     if fourthTime > 0 {
                         fourthTime -= 1
-                        model.displayRecipe!.fourthPourTimeMin = String(fourthTime / 60)
-                        model.displayRecipe!.fourthPourTimeSec = String(fourthTime % 60)
+                        model.displayRecipe!.fourthPourTime = String(fourthTime)
                     }
                     else {
                         self.startFourthTimer = false
@@ -448,11 +443,10 @@ struct RecipeView: View {
                     }
                 }
                 if self.startFifthTimer {
-                    var fifthTime = Int(model.displayRecipe!.fifthPourTimeMin ?? "0")! * 60 + Int(model.displayRecipe!.fifthPourTimeSec ?? "0")!
+                    var fifthTime = Int(model.displayRecipe!.fifthPourTime ?? "0")!
                     if fifthTime > 0 {
                         fifthTime -= 1
-                        model.displayRecipe!.fifthPourTimeMin = String(fifthTime / 60)
-                        model.displayRecipe!.fifthPourTimeSec = String(fifthTime % 60)
+                        model.displayRecipe!.fifthPourTime = String(fifthTime)
                     }
                     else {
                         self.startFifthTimer = false

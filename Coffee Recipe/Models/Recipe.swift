@@ -17,23 +17,17 @@ struct Recipe: Identifiable, Codable, Equatable {
     let grindLevelHigh: String
     let extraction: String?
     let bloom: String?
-    var bloomTimeMin: String?
-    var bloomTimeSec: String?
+    var bloomTime: String?
     let firstPour: String?
-    var firstPourTimeMin: String?
-    var firstPourTimeSec: String?
+    var firstPourTime: String?
     let secondPour: String?
-    var secondPourTimeMin: String?
-    var secondPourTimeSec: String?
+    var secondPourTime: String?
     let thirdPour: String?
-    var thirdPourTimeMin: String?
-    var thirdPourTimeSec: String?
+    var thirdPourTime: String?
     let fourthPour: String?
-    var fourthPourTimeMin: String?
-    var fourthPourTimeSec: String?
+    var fourthPourTime: String?
     let fifthPour: String?
-    var fifthPourTimeMin: String?
-    var fifthPourTimeSec: String?
+    var fifthPourTime: String?
     
     enum CodingKeys: String, CodingKey {
         case grinder
@@ -43,23 +37,17 @@ struct Recipe: Identifiable, Codable, Equatable {
         case grindLevelHigh
         case extraction
         case bloom
-        case bloomTimeMin
-        case bloomTimeSec
+        case bloomTime
         case firstPour
-        case firstPourTimeMin
-        case firstPourTimeSec
+        case firstPourTime
         case secondPour
-        case secondPourTimeMin
-        case secondPourTimeSec
+        case secondPourTime
         case thirdPour
-        case thirdPourTimeMin
-        case thirdPourTimeSec
+        case thirdPourTime
         case fourthPour
-        case fourthPourTimeMin
-        case fourthPourTimeSec
+        case fourthPourTime
         case fifthPour
-        case fifthPourTimeMin
-        case fifthPourTimeSec
+        case fifthPourTime
     }
 }
 
@@ -72,22 +60,16 @@ extension Recipe {
         self.grindLevelHigh = grindLevelHigh
         self.extraction = nil
         self.bloom = nil
-        self.bloomTimeMin = nil
-        self.bloomTimeSec = nil
+        self.bloomTime = nil
         self.firstPour = nil
-        self.firstPourTimeMin = nil
-        self.firstPourTimeSec = nil
+        self.firstPourTime = nil
         self.secondPour = nil
-        self.secondPourTimeMin = nil
-        self.secondPourTimeSec = nil
+        self.secondPourTime = nil
         self.thirdPour = nil
-        self.thirdPourTimeMin = nil
-        self.thirdPourTimeSec = nil
+        self.thirdPourTime = nil
         self.fourthPour = nil
-        self.fourthPourTimeMin = nil
-        self.fourthPourTimeSec = nil
+        self.fourthPourTime = nil
         self.fifthPour = nil
-        self.fifthPourTimeMin = nil
-        self.fifthPourTimeSec = nil
+        self.fifthPourTime = nil
     }
 }

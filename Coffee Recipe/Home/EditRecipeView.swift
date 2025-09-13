@@ -22,23 +22,17 @@ struct EditRecipeView: View {
     @State private var grindLevelHigh: String = ""
     @State private var extraction: String = ""
     @State private var bloom: String = ""
-    @State private var bloomTimeMin: String = ""
-    @State private var bloomTimeSec: String = ""
+    @State private var bloomTime: String = ""
     @State private var firstPour: String = ""
-    @State private var firstPourTimeMin: String = ""
-    @State private var firstPourTimeSec: String = ""
+    @State private var firstPourTime: String = ""
     @State private var secondPour: String = ""
-    @State private var secondPourTimeMin: String = ""
-    @State private var secondPourTimeSec: String = ""
+    @State private var secondPourTime: String = ""
     @State private var thirdPour: String = ""
-    @State private var thirdPourTimeMin: String = ""
-    @State private var thirdPourTimeSec: String = ""
+    @State private var thirdPourTime: String = ""
     @State private var fourthPour: String = ""
-    @State private var fourthPourTimeMin: String = ""
-    @State private var fourthPourTimeSec: String = ""
+    @State private var fourthPourTime: String = ""
     @State private var fifthPour: String = ""
-    @State private var fifthPourTimeMin: String = ""
-    @State private var fifthPourTimeSec: String = ""
+    @State private var fifthPourTime: String = ""
     
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -169,7 +163,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $bloomTimeMin)
+                                TextField("", text: $bloomTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -178,23 +172,12 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: bloomTimeMin) { oldValue, newValue in
-                                        bloomTimeMin = TextHelper.limitChars(bloomTimeMin, limit: 2)
+                                    .onChange(of: bloomTime) { oldValue, newValue in
+                                        bloomTime = TextHelper.limitChars(bloomTime, limit: 3)
                                     }
-                                Text(" : ")
+                                
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $bloomTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: bloomTimeSec) { oldValue, newValue in
-                                        bloomTimeSec = TextHelper.limitChars(bloomTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -233,7 +216,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $firstPourTimeMin)
+                                TextField("", text: $firstPourTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -242,23 +225,12 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: firstPourTimeMin) { oldValue, newValue in
-                                        firstPourTimeMin = TextHelper.limitChars(firstPourTimeMin, limit: 2)
+                                    .onChange(of: firstPourTime) { oldValue, newValue in
+                                        firstPourTime = TextHelper.limitChars(firstPourTime, limit: 3)
                                     }
-                                Text(" : ")
+                                
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $firstPourTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: firstPourTimeSec) { oldValue, newValue in
-                                        firstPourTimeSec = TextHelper.limitChars(firstPourTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -297,7 +269,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $secondPourTimeMin)
+                                TextField("", text: $secondPourTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -306,23 +278,11 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: secondPourTimeMin) { oldValue, newValue in
-                                        secondPourTimeMin = TextHelper.limitChars(secondPourTimeMin, limit: 2)
+                                    .onChange(of: secondPourTime) { oldValue, newValue in
+                                        secondPourTime = TextHelper.limitChars(secondPourTime, limit: 3)
                                     }
-                                Text(" : ")
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $secondPourTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: secondPourTimeSec) { oldValue, newValue in
-                                        secondPourTimeSec = TextHelper.limitChars(secondPourTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -361,7 +321,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $thirdPourTimeMin)
+                                TextField("", text: $thirdPourTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -370,23 +330,11 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: thirdPourTimeMin) { oldValue, newValue in
-                                        thirdPourTimeMin = TextHelper.limitChars(thirdPourTimeMin, limit: 2)
+                                    .onChange(of: thirdPourTime) { oldValue, newValue in
+                                        thirdPourTime = TextHelper.limitChars(thirdPourTime, limit: 3)
                                     }
-                                Text(" : ")
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $thirdPourTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: thirdPourTimeSec) { oldValue, newValue in
-                                        thirdPourTimeSec = TextHelper.limitChars(thirdPourTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -425,7 +373,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $fourthPourTimeMin)
+                                TextField("", text: $fourthPourTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -434,23 +382,11 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: fourthPourTimeMin) { oldValue, newValue in
-                                        fourthPourTimeMin = TextHelper.limitChars(fourthPourTimeMin, limit: 2)
+                                    .onChange(of: fourthPourTime) { oldValue, newValue in
+                                        fourthPourTime = TextHelper.limitChars(fourthPourTime, limit: 3)
                                     }
-                                Text(" : ")
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $fourthPourTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fourthPourTimeSec) { oldValue, newValue in
-                                        fourthPourTimeSec = TextHelper.limitChars(fourthPourTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -489,7 +425,7 @@ struct EditRecipeView: View {
                                 .padding(.bottom, 5)
                             
                             HStack {
-                                TextField("", text: $fifthPourTimeMin)
+                                TextField("", text: $fifthPourTime)
                                     .keyboardType(.numberPad)
                                     .font(.mainText)
                                     .padding(10)
@@ -498,23 +434,11 @@ struct EditRecipeView: View {
                                             .stroke(Color("Gray Text Box"))
                                     )
                                     .frame(width: 60)
-                                    .onChange(of: fifthPourTimeMin) { oldValue, newValue in
-                                        fifthPourTimeMin = TextHelper.limitChars(fifthPourTimeMin, limit: 2)
+                                    .onChange(of: fifthPourTime) { oldValue, newValue in
+                                        fifthPourTime = TextHelper.limitChars(fifthPourTime, limit: 3)
                                     }
-                                Text(" : ")
+                                Text("s")
                                     .font(.mainText)
-                                TextField("", text: $fifthPourTimeSec)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fifthPourTimeSec) { oldValue, newValue in
-                                        fifthPourTimeSec = TextHelper.limitChars(fifthPourTimeSec, limit: 2)
-                                    }
                             }
                         }
                     }
@@ -522,7 +446,7 @@ struct EditRecipeView: View {
                 }
                 
                 Button(isEditMode ? "Save" : "Add") {
-                    let newRecipe = Recipe(grinder: model.data.currentGrinder!, tool: model.data.currentTool!, amount: amount, grindLevelLow: grindLevelLow, grindLevelHigh: grindLevelHigh, extraction: extraction, bloom: bloom, bloomTimeMin: bloomTimeMin, bloomTimeSec: bloomTimeSec, firstPour: firstPour, firstPourTimeMin: firstPourTimeMin, firstPourTimeSec: firstPourTimeSec, secondPour: secondPour, secondPourTimeMin: secondPourTimeMin, secondPourTimeSec: secondPourTimeSec, thirdPour: thirdPour, thirdPourTimeMin: thirdPourTimeMin, thirdPourTimeSec: thirdPourTimeSec, fourthPour: fourthPour, fourthPourTimeMin: fourthPourTimeMin, fourthPourTimeSec: fourthPourTimeSec, fifthPour: fifthPour, fifthPourTimeMin: fifthPourTimeMin, fifthPourTimeSec: fifthPourTimeSec)
+                    let newRecipe = Recipe(grinder: model.data.currentGrinder!, tool: model.data.currentTool!, amount: amount, grindLevelLow: grindLevelLow, grindLevelHigh: grindLevelHigh, extraction: extraction, bloom: bloom, bloomTime: bloomTime, firstPour: firstPour, firstPourTime: firstPourTime, secondPour: secondPour, secondPourTime: secondPourTime, thirdPour: thirdPour, thirdPourTime: thirdPourTime, fourthPour: fourthPour, fourthPourTime: fourthPourTime, fifthPour: fifthPour, fifthPourTime: fifthPourTime)
                     
                     if isEditMode {
                         model.editRecipe(oldRecipe: recipe, newRecipe: newRecipe, bean: model.selectedBean!.name)
@@ -549,56 +473,38 @@ struct EditRecipeView: View {
                 if recipe.bloom != nil {
                     bloom = recipe.bloom!
                 }
-                if recipe.bloomTimeMin != nil {
-                    bloomTimeMin = recipe.bloomTimeMin!
-                }
-                if recipe.bloomTimeSec != nil {
-                    bloomTimeSec = recipe.bloomTimeSec!
+                if recipe.bloomTime != nil {
+                    bloomTime = recipe.bloomTime!
                 }
                 if recipe.firstPour != nil {
                     firstPour = recipe.firstPour!
                 }
-                if recipe.firstPourTimeMin != nil {
-                    firstPourTimeMin = recipe.firstPourTimeMin!
-                }
-                if recipe.firstPourTimeSec != nil {
-                    firstPourTimeSec = recipe.firstPourTimeSec!
+                if recipe.firstPourTime != nil {
+                    firstPourTime = recipe.firstPourTime!
                 }
                 if recipe.secondPour != nil {
                     secondPour = recipe.secondPour!
                 }
-                if recipe.secondPourTimeMin != nil {
-                    secondPourTimeMin = recipe.secondPourTimeMin!
-                }
-                if recipe.secondPourTimeSec != nil {
-                    secondPourTimeSec = recipe.secondPourTimeSec!
+                if recipe.secondPourTime != nil {
+                    secondPourTime = recipe.secondPourTime!
                 }
                 if recipe.thirdPour != nil {
                     thirdPour = recipe.thirdPour!
                 }
-                if recipe.thirdPourTimeMin != nil {
-                    thirdPourTimeMin = recipe.thirdPourTimeMin!
-                }
-                if recipe.thirdPourTimeSec != nil {
-                    thirdPourTimeSec = recipe.thirdPourTimeSec!
+                if recipe.thirdPourTime != nil {
+                    thirdPourTime = recipe.thirdPourTime!
                 }
                 if recipe.fourthPour != nil {
                     fourthPour = recipe.fourthPour!
                 }
-                if recipe.fourthPourTimeMin != nil {
-                    fourthPourTimeMin = recipe.fourthPourTimeMin!
-                }
-                if recipe.fourthPourTimeSec != nil {
-                    fourthPourTimeSec = recipe.fourthPourTimeSec!
+                if recipe.fourthPourTime != nil {
+                    fourthPourTime = recipe.fourthPourTime!
                 }
                 if recipe.fifthPour != nil {
                     fifthPour = recipe.fifthPour!
                 }
-                if recipe.fifthPourTimeMin != nil {
-                    fifthPourTimeMin = recipe.fifthPourTimeMin!
-                }
-                if recipe.fifthPourTimeSec != nil {
-                    fifthPourTimeSec = recipe.fifthPourTimeSec!
+                if recipe.fifthPourTime != nil {
+                    fifthPourTime = recipe.fifthPourTime!
                 }
             }
         }
@@ -613,32 +519,32 @@ struct EditRecipeView: View {
             var groupFilled = true
             
             if !bloom.isEmpty {
-                if bloomTimeMin.isEmpty || bloomTimeSec.isEmpty {
+                if bloomTime.isEmpty {
                     groupFilled = false
                 }
             }
             if !firstPour.isEmpty {
-                if firstPourTimeMin.isEmpty || firstPourTimeSec.isEmpty {
+                if firstPourTime.isEmpty {
                     groupFilled = false
                 }
             }
             if !secondPour.isEmpty {
-                if secondPourTimeMin.isEmpty || secondPourTimeSec.isEmpty {
+                if secondPourTime.isEmpty {
                     groupFilled = false
                 }
             }
             if !thirdPour.isEmpty {
-                if thirdPourTimeMin.isEmpty || thirdPourTimeSec.isEmpty {
+                if thirdPourTime.isEmpty {
                     groupFilled = false
                 }
             }
             if !fourthPour.isEmpty {
-                if fourthPourTimeMin.isEmpty || fourthPourTimeSec.isEmpty {
+                if fourthPourTime.isEmpty {
                     groupFilled = false
                 }
             }
             if !fifthPour.isEmpty {
-                if fifthPourTimeMin.isEmpty || fifthPourTimeSec.isEmpty {
+                if fifthPourTime.isEmpty {
                     groupFilled = false
                 }
             }

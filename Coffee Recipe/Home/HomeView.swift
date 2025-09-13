@@ -47,6 +47,11 @@ struct HomeView: View {
                         Text("Tap to change roastery")
                             .font(.regularText)
                             .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
+                            .padding(.bottom, 15)
+                        
+                        Text(model.currentExtractionMode == "espresso" ? "Espresso Mode" : "Drip Mode")
+                            .font(.smallHeading)
+                            .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
                     }
                     .padding(30)
                     
@@ -80,6 +85,19 @@ struct HomeView: View {
                             .font(.screenHeading)
                             .foregroundStyle(Color(red: 149/255, green: 149/255, blue: 149/255))
                             .padding(.bottom, 20)
+                        
+                        Picker("Extraction mode",
+                               selection: $model.currentExtractionMode) {
+                            Text("Espresso")
+                                .tag("espresso")
+                            Text("Drip")
+                                .tag("drip")
+                        }
+                        .pickerStyle(SegmentedPickerStyle())
+                        .padding(.bottom, 15)
+                        .onChange(of: model.currentExtractionMode) { oldValue, newValue in
+                            model.updateExtractionMode()
+                        }
                         
                         TextField("Grinder Name", text: $grinder)
                             .font(.mainText)

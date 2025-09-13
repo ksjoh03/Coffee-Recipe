@@ -124,29 +124,22 @@ struct DripRecipeDetail: View {
     }
     
     private func timeString(for name: String) -> String {
-        let minutes: String
         let seconds: Int
         switch name {
             case "b":
-                minutes = model.displayRecipe?.bloomTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.bloomTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.bloomTime ?? "0") ?? 0
             case "f":
-                minutes = model.displayRecipe?.firstPourTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.firstPourTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.firstPourTime ?? "0") ?? 0
             case "s":
-                minutes = model.displayRecipe?.secondPourTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.secondPourTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.secondPourTime ?? "0") ?? 0
             case "t":
-                minutes = model.displayRecipe?.thirdPourTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.thirdPourTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.thirdPourTime ?? "0") ?? 0
             case "o":
-                minutes = model.displayRecipe?.fourthPourTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.fourthPourTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.fourthPourTime ?? "0") ?? 0
             default:
-                minutes = model.displayRecipe?.fifthPourTimeMin ?? "0"
-                seconds = Int(model.displayRecipe?.fifthPourTimeSec ?? "0") ?? 0
+                seconds = Int(model.displayRecipe?.fifthPourTime ?? "0") ?? 0
         }
-        return "\(minutes):\(seconds < 10 ? "0" : "")\(seconds)"
+        return "\(seconds)s"
     }
 }
 
