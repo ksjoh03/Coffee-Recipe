@@ -52,6 +52,9 @@ final class CoffeeModel {
 
     /// Set when a change could not be saved; screens show it in an alert.
     var errorMessage: String?
+    /// Goes up after an import or a duplicate merge deletes items, so screens that show
+    /// data are rebuilt instead of reading items that no longer exist.
+    private(set) var dataGeneration = 0
     private(set) var syncStatus: SyncStatus
     private var cloudStorageFull = false
 
@@ -93,6 +96,7 @@ final class CoffeeModel {
 
     /// The current item, or the first one if the saved choice is gone (for example, deleted on another device).
     func current<T: NamedModel>(_ kind: SelectionKind, in items: [T]) -> T? {
+        let items = items.filter(\.isAlive)
         if let id = selectedID(kind), let match = items.first(where: { $0.uuid == id }) {
             return match
         }
@@ -249,7 +253,9 @@ final class CoffeeModel {
     /// Merges items that two devices created separately before syncing.
     func mergeDuplicates() {
         do {
-            try DuplicateMerger.merge(in: context)
+            if try DuplicateMerger.merge(in: context) {
+                dataGeneration += 1
+            }
         } catch {
             context.rollback()
             print("Duplicate merge failed: \(error.localizedDescription)")
@@ -349,6 +355,7 @@ final class CoffeeModel {
         #endif
         BackupService.replaceAll(in: context, with: backup)
         guard save() else { return false }
+        dataGeneration += 1
 
         if let mode = BrewMode(rawValue: backup.settings.currentMode) {
             currentMode = mode

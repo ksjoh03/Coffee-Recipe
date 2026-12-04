@@ -23,7 +23,7 @@ struct GrinderView: View {
             noun: "grinder",
             kind: .grinder,
             items: grinders,
-            recipeCount: { $0.recipes?.count ?? 0 },
+            recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
             add: { model.addGrinder(named: $0) }
         )
     }
@@ -44,7 +44,7 @@ struct ToolView: View {
             noun: "tool",
             kind: .tool,
             items: tools,
-            recipeCount: { $0.recipes?.count ?? 0 },
+            recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
             add: { model.addTool(named: $0) }
         )
     }
@@ -119,12 +119,8 @@ private struct EquipmentListView<Item: NamedModel>: View {
                 .padding(.horizontal, 30)
             }
 
-            if let notice {
-                NoticePopUp(message: notice) {
-                    self.notice = nil
-                }
-            }
         }
+        .noticeAlert($notice)
         .sheet(item: $editor) { target in
             EditNameView(
                 title: target.item == nil ? "Add \(noun.capitalized)" : "Edit \(noun.capitalized)",

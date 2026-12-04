@@ -82,12 +82,8 @@ struct RoasteryView: View {
                 .padding(.horizontal, 30)
             }
 
-            if let notice {
-                NoticePopUp(message: notice) {
-                    self.notice = nil
-                }
-            }
         }
+        .noticeAlert($notice)
         .confirmationDialog(
             "Delete \(roasteryToDelete?.name ?? "this roastery")?",
             isPresented: Binding(get: { roasteryToDelete != nil }, set: { if !$0 { roasteryToDelete = nil } }),
@@ -98,7 +94,7 @@ struct RoasteryView: View {
                 _ = model.delete(roastery)
             }
         } message: { roastery in
-            let count = roastery.beans?.count ?? 0
+            let count = roastery.sortedBeans.count
             Text("This also deletes its \(count) \(count == 1 ? "bean" : "beans") and their recipes.")
         }
         .sheet(item: $editor) { target in

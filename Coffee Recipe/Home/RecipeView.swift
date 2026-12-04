@@ -12,6 +12,7 @@ import UIKit
 struct RecipeView: View {
 
     @Environment(CoffeeModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
 
     let bean: Bean
     let mode: BrewMode
@@ -46,6 +47,15 @@ struct RecipeView: View {
     private var steps: [PourStep] { mode == .drip ? (recipe?.sortedPours ?? []) : [] }
 
     var body: some View {
+        // The bean can be deleted while this is open, by an import or a sync merge.
+        if bean.isAlive {
+            content
+        } else {
+            Color.clear.onAppear { dismiss() }
+        }
+    }
+
+    private var content: some View {
         ZStack {
             VStack {
                 SheetHeader(title: bean.name)

@@ -1,6 +1,6 @@
 # Coffee Recipe: On-Device Storage and iCloud Sync Plan
 
-Status: **built; automated tests pass on iOS 18.5 and 26.4. iCloud and real-device checks are still to do.**
+Status: **built; automated tests pass on iOS 18.5 and iOS 27.2 (and 26.4). iCloud and real-device checks are still to do.**
 Branch: `local-storage` (not committed)
 
 ## Goal
@@ -153,12 +153,24 @@ Small additions that were not in the plan:
 - **Delete Recipe** button on the recipe edit screen. Without it, a grinder or tool used by a recipe could never be deleted.
 - Deleting a roastery asks for confirmation and says how many beans go with it.
 - A **Done** button above the number keyboard, which has no return key.
-- Two test targets: `Coffee RecipeTests` (19 unit tests) and `Coffee RecipeUITests` (2 UI tests), both in the shared scheme.
+- Two test targets: `Coffee RecipeTests` (20 unit tests) and `Coffee RecipeUITests` (3 UI tests, including one that screenshots each screen), both in the shared scheme.
 - Accessibility labels on the color choices, the add-bean button, the close button, and the recipe fields. They help VoiceOver and let the UI tests find each field.
 - Debug-only launch options, not in release builds:
   - `-uiTesting` uses a separate local store with sync off. Add `-uiTestingReset` to start it empty.
   - `-speedTest` fills a separate local store with the speed test data. Add `-speedTestBackup` to also time an export and an import.
 - Previews are debug-only, so release builds compile.
+
+## iOS 27 look
+
+The app supports iOS 18.0 and later and is built with the iOS 27.2 SDK. On iOS 26 and later, system parts (tab bar, sheets, alerts, buttons, keyboard bar) automatically use the Liquid Glass design. Changes made so the app's own parts match, while iOS 18 keeps its look:
+
+- The sheet close button uses the system glass close button on iOS 26 and later, and the original gray circle before that.
+- The custom dimmed "can't delete" pop-up is now a system alert on every version.
+- The recipe editor sits in a navigation container, so its keyboard Done button actually appears. Before this it never showed, on any iOS version.
+
+Left as the system default: partial-height sheets, such as Edit Bean, have a see-through glass background on iOS 26 and later.
+
+Fixed along the way: after an import, or an iCloud merge that deletes duplicates, a screen could briefly read a deleted bean and crash. Seen on iOS 18 in the speed test. Screens now skip deleted items, and Home rebuilds after those changes. A unit test covers it.
 
 ## How to run the tests
 
@@ -185,7 +197,7 @@ xcrun simctl spawn booted log show --last 30m --predicate 'category == "SpeedTes
 - [ ] Export, delete the app, reinstall, import, and confirm everything returns. Done: export then import restores everything (unit test, and in the app with the speed test data); Export opens the share sheet (UI test). Not yet: picking the file in the Files picker, which UI tests can't drive reliably.
 - [x] Import a damaged file and confirm existing data is unchanged (unit tests: damaged, wrong kind, and newer version)
 - [ ] Check light mode, dark mode, and iPad
-- [ ] Run the app on the oldest and newest supported versions. Done: iOS 18.5 (all tests) and iOS 26.4 (unit tests and the main UI test). Not yet: iOS 27, whose simulator is not installed (several GB to download, only with your OK).
+- [x] Run the app on the oldest and newest supported versions: iOS 18.5 and iOS 27.2 (all tests), and iOS 26.4 (unit tests and the main UI test)
 - [x] Run the speed test below
 
 ### iCloud tests
@@ -215,6 +227,8 @@ Fill the app with about 10 times a heavy user's data, then time the main actions
 | Import that backup | Under 3 seconds, with progress shown if it takes longer than a moment | 2.9–3.2 s | Borderline |
 
 Measured on the iOS 18.5 iPhone 16 simulator, debug build. Creating the test data takes about 1 second on first launch, which is why that launch takes 1.3–1.9 s.
+
+On the iOS 27.2 iPhone 18 Pro simulator: launch 0.6 s once the simulator is warmed up (2.6–3.7 s right after it boots), opening a recipe 82 ms, saving an edit 63 ms, switching mode under 10 ms, export 0.3 s, and import 2.7 s.
 
 **Why import is borderline:** about 2 of the 3 seconds go to deleting the existing 14,600 items. Each one is deleted separately, rather than in one bulk delete, because iCloud only syncs deletions made that way. Deleting from the roasteries down was tried and was slower (2.8 s just to save). The test data is about 10 times a heavy user's, so a real import should take well under a second. The "Importing…" overlay shows while it runs, but the screen doesn't respond until it finishes.
 

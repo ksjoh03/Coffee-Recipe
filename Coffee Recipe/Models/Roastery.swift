@@ -25,6 +25,6 @@ final class Roastery: NamedModel {
     }
 
     var sortedBeans: [Bean] {
-        (beans ?? []).sorted { $0.name < $1.name }
+        (beans ?? []).filter(\.isAlive).sorted { $0.name < $1.name }
     }
 }

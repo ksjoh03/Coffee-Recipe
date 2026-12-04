@@ -36,13 +36,43 @@ final class CoffeeRecipeUITests: XCTestCase {
     private func type(_ app: XCUIApplication, _ name: String, _ text: String) {
         let element = field(app, name)
         wait(element)
+        // The keyboard and its Done bar can cover fields lower on the screen; close it first.
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists, element.frame.maxY > keyboard.frame.minY - 60, app.buttons["Done"].exists {
+            app.buttons["Done"].tap()
+            _ = keyboard.waitForNonExistence(timeout: 2)
+        }
+        var tries = 0
+        while !element.isHittable && tries < 4 {
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            tries += 1
+        }
         element.tap()
         element.typeText(text)
     }
 
-    private func closeKeyboard(_ app: XCUIApplication) {
+    /// Opens the speed test data in espresso mode, whichever mode the last run left it in.
+    private func launchSpeedData(_ app: XCUIApplication, timeout: TimeInterval) {
+        app.launch()
+        let espresso = app.staticTexts["Espresso Roastery 01"]
+        let drip = app.staticTexts["Drip Roastery 01"]
+        let deadline = Date().addingTimeInterval(timeout)
+        while !espresso.exists && !drip.exists && Date() < deadline {
+            _ = espresso.waitForExistence(timeout: 1)
+        }
+        if drip.exists {
+            app.tabBars.buttons["Settings"].tap()
+            app.buttons["Espresso"].tap()
+            app.tabBars.buttons["Home"].tap()
+        }
+        wait(espresso, 10)
+    }
+
+    /// Taps Done above the keyboard. Fails if it's missing.
+    private func closeKeyboard(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let done = app.buttons["Done"]
-        if done.waitForExistence(timeout: 2) { done.tap() }
+        wait(done, 3, file: file, line: line)
+        done.tap()
     }
 
     /// Swipes the whole list row, so a short label isn't read as a tap.
@@ -203,6 +233,80 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertTrue(appeared, "The share sheet didn't appear")
     }
 
+    // MARK: - Screenshots
+
+    private func snap(_ name: String) {
+        // Let sheets and animations settle.
+        Thread.sleep(forTimeInterval: 1.2)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Captures each screen for a visual check. Doesn't assert much on its own.
+    func testScreenshots() throws {
+        var app = launch(reset: true)
+        wait(app.staticTexts["Add a grinder and tool to get started"])
+        snap("01 Onboarding")
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = ["-speedTest"]
+        launchSpeedData(app, timeout: 180)
+        snap("02 Home espresso")
+
+        app.staticTexts["Espresso Roastery 01"].tap()
+        wait(app.staticTexts["Roastery Selection"])
+        snap("03 Roastery list")
+        app.buttons["Close"].tap()
+
+        app.staticTexts["Bean 1"].press(forDuration: 1.0)
+        wait(app.buttons["color-Dark Red"])
+        snap("04 Edit bean")
+        app.buttons["Save"].tap()
+        sleep(1)
+
+        app.staticTexts["Bean 1"].tap()
+        wait(app.buttons["Edit"])
+        snap("05 Recipe espresso")
+        app.buttons["Edit"].tap()
+        wait(app.textFields["Beans"])
+        snap("06 Edit recipe espresso")
+        app.textFields["Beans"].tap()
+        snap("07 Keyboard with Done")
+        closeKeyboard(app)
+        app.buttons["Save"].tap()
+        wait(app.buttons["Edit"])
+        app.buttons["Close"].tap()
+
+        app.tabBars.buttons["Settings"].tap()
+        wait(app.buttons["Export backup"])
+        snap("08 Settings")
+        app.buttons["Change or Edit grinder"].tap()
+        wait(app.buttons["+ Add new grinder"])
+        snap("09 Grinder list")
+        swipeRow(app, "Espresso Grinder 1")
+        wait(app.buttons["Delete"], 3)
+        app.buttons["Delete"].tap()
+        wait(app.buttons["OK"])
+        snap("10 Cannot delete notice")
+        app.buttons["OK"].tap()
+        app.buttons["Close"].tap()
+
+        app.buttons["Drip"].tap()
+        app.tabBars.buttons["Home"].tap()
+        wait(app.staticTexts["Drip Roastery 01"])
+        app.staticTexts["Bean 1"].tap()
+        wait(app.buttons["Start"])
+        snap("11 Recipe drip")
+        app.buttons["Start"].tap()
+        snap("12 Timer prompt")
+        app.tap()
+        sleep(2)
+        snap("13 Timer running")
+    }
+
     // MARK: - Speed test
 
     /// Prints timings to the device log. Read them with:
@@ -210,9 +314,8 @@ final class CoffeeRecipeUITests: XCTestCase {
     func testSpeed() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-speedTest"]
-        app.launch()
         // The first launch creates the test data.
-        wait(app.staticTexts["Espresso Roastery 01"], 180)
+        launchSpeedData(app, timeout: 180)
 
         // Measure launch with the data already saved.
         app.terminate()

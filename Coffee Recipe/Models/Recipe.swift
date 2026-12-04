@@ -42,7 +42,7 @@ final class Recipe {
 
     /// SwiftData does not keep the order of linked lists, so steps are sorted by position.
     var sortedPours: [PourStep] {
-        (pours ?? []).sorted { $0.position < $1.position }
+        (pours ?? []).filter(\.isAlive).sorted { $0.position < $1.position }
     }
 
     /// Total water across all steps, in grams.

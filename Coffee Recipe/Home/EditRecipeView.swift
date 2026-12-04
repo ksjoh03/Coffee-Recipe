@@ -40,106 +40,110 @@ struct EditRecipeView: View {
     var body: some View {
         let check = validate()
 
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isEditMode ? "Edit Recipe" : "Add Recipe")
-                    .font(.bigHeading)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 30)
+        // Keyboard toolbar buttons only show inside a navigation container.
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(isEditMode ? "Edit Recipe" : "Add Recipe")
+                        .font(.bigHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 30)
 
-                numberField("Beans:", text: $dose, unit: "g", limit: 4, keyboard: .decimalPad)
-                    .padding(.bottom, 20)
-
-                Text("Grind Level:")
-                    .font(.smallHeading)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 5)
-
-                HStack {
-                    limitedField($grindLow, label: "Grind level low", limit: 4, keyboard: .decimalPad)
-                    Text(" - ")
-                        .font(.mainText)
-                    limitedField($grindHigh, label: "Grind level high", limit: 4, keyboard: .decimalPad)
-                }
-                .padding(.bottom, 20)
-
-                if mode == .espresso {
-                    HStack {
-                        numberField("Extraction:", text: $yieldGrams, unit: "g", limit: 4, keyboard: .decimalPad)
-                            .padding(.trailing, 40)
-                        numberField("Shot Time:", text: $shotTime, unit: "s", limit: 3, keyboard: .numberPad)
-                    }
-                    .padding(.bottom, 20)
-                }
-                else {
-                    numberField("Water Temperature:", text: $temperature, unit: TemperatureText.unitSymbol, limit: 5, keyboard: .decimalPad)
+                    numberField("Beans:", text: $dose, unit: "g", limit: 4, keyboard: .decimalPad)
                         .padding(.bottom, 20)
 
-                    ForEach(rows.indices, id: \.self) { index in
-                        HStack {
-                            numberField(rowTitle(index), text: $rows[index].grams, unit: "g", limit: 4, keyboard: .decimalPad)
-                                .padding(.trailing, 40)
-                            numberField("Time:", label: "\(rowTitle(index).dropLast()) time", text: $rows[index].seconds, unit: "s", limit: 3, keyboard: .numberPad)
-                        }
-                        .padding(.bottom, index == rows.count - 1 ? 20 : 10)
-                    }
-                }
+                    Text("Grind Level:")
+                        .font(.smallHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 5)
 
-                Text("Notes:")
-                    .font(.smallHeading)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 5)
-
-                TextField("Optional", text: $notes, axis: .vertical)
-                    .lineLimit(3...6)
-                    .textBox()
-                    .accessibilityLabel("Notes")
-                    .onChange(of: notes) { _, newValue in
-                        notes = TextHelper.limitChars(newValue, limit: 500)
+                    HStack {
+                        limitedField($grindLow, label: "Grind level low", limit: 4, keyboard: .decimalPad)
+                        Text(" - ")
+                            .font(.mainText)
+                        limitedField($grindHigh, label: "Grind level high", limit: 4, keyboard: .decimalPad)
                     }
                     .padding(.bottom, 20)
 
-                if let message = check.message {
-                    Text(message)
-                        .font(.featuredText)
-                        .foregroundStyle(.red)
-                        .padding(.bottom, 10)
-                }
+                    if mode == .espresso {
+                        HStack {
+                            numberField("Extraction:", text: $yieldGrams, unit: "g", limit: 4, keyboard: .decimalPad)
+                                .padding(.trailing, 40)
+                            numberField("Shot Time:", text: $shotTime, unit: "s", limit: 3, keyboard: .numberPad)
+                        }
+                        .padding(.bottom, 20)
+                    }
+                    else {
+                        numberField("Water Temperature:", text: $temperature, unit: TemperatureText.unitSymbol, limit: 5, keyboard: .decimalPad)
+                            .padding(.bottom, 20)
 
-                HStack {
-                    Button(isEditMode ? "Save" : "Add") {
-                        if let draft = check.draft,
-                           model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
-                            dismiss()
+                        ForEach(rows.indices, id: \.self) { index in
+                            HStack {
+                                numberField(rowTitle(index), text: $rows[index].grams, unit: "g", limit: 4, keyboard: .decimalPad)
+                                    .padding(.trailing, 40)
+                                numberField("Time:", label: "\(rowTitle(index).dropLast()) time", text: $rows[index].seconds, unit: "s", limit: 3, keyboard: .numberPad)
+                            }
+                            .padding(.bottom, index == rows.count - 1 ? 20 : 10)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 20))
-                    .disabled(check.draft == nil)
 
-                    Spacer()
+                    Text("Notes:")
+                        .font(.smallHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 5)
 
-                    if isEditMode {
-                        Button("Delete") {
-                            showDeleteConfirmation = true
+                    TextField("Optional", text: $notes, axis: .vertical)
+                        .lineLimit(3...6)
+                        .textBox()
+                        .accessibilityLabel("Notes")
+                        .onChange(of: notes) { _, newValue in
+                            notes = TextHelper.limitChars(newValue, limit: 500)
+                        }
+                        .padding(.bottom, 20)
+
+                    if let message = check.message {
+                        Text(message)
+                            .font(.featuredText)
+                            .foregroundStyle(.red)
+                            .padding(.bottom, 10)
+                    }
+
+                    HStack {
+                        Button(isEditMode ? "Save" : "Add") {
+                            if let draft = check.draft,
+                               model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
+                                dismiss()
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.roundedRectangle(radius: 20))
-                        .tint(.red)
+                        .disabled(check.draft == nil)
+
+                        Spacer()
+
+                        if isEditMode {
+                            Button("Delete") {
+                                showDeleteConfirmation = true
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.roundedRectangle(radius: 20))
+                            .tint(.red)
+                        }
                     }
                 }
+                .padding(.horizontal, 30)
+                .padding(.top, 30)
+                .padding(.bottom, 30)
             }
-            .padding(.horizontal, 30)
-            .padding(.top, 30)
-            .padding(.bottom, 30)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            // Number keyboards have no return key, so add a way to close them.
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar {
+                // Number keyboards have no return key, so add a way to close them.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
         }

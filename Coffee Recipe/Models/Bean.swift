@@ -31,8 +31,9 @@ final class Bean {
 
     /// The recipe for a grinder and tool. If sync left more than one, the most recently edited wins.
     func recipe(grinder: Grinder?, tool: Tool?) -> Recipe? {
-        guard let grinder, let tool else { return nil }
+        guard let grinder, let tool, grinder.isAlive, tool.isAlive else { return nil }
         return (recipes ?? [])
+            .filter(\.isAlive)
             .filter { $0.grinder?.uuid == grinder.uuid && $0.tool?.uuid == tool.uuid }
             .max { $0.updatedAt < $1.updatedAt }
     }

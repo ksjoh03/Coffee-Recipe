@@ -29,6 +29,18 @@ extension View {
         modifier(SaveErrorAlert())
     }
 
+    /// Shows a message with an OK button, such as when a delete isn't allowed.
+    func noticeAlert(_ message: Binding<String?>) -> some View {
+        alert(
+            "Can't delete",
+            isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+
     /// Picks a backup file, confirms, and replaces all data with it.
     func backupImport(isPresented: Binding<Bool>) -> some View {
         modifier(BackupImportFlow(isPickingFile: isPresented))
@@ -48,17 +60,9 @@ struct SheetHeader: View {
 
     var body: some View {
         HStack {
-            Button {
-                dismiss()
-            } label: {
-                ZStack {
-                    Circle()
-                        .frame(width: 44)
-                        .foregroundStyle(Color("Gray Sheet Button"))
-                    Image("Xmark")
-                }
-            }
-            .accessibilityLabel("Close")
+            closeButton
+                .frame(width: 44, height: 44)
+                .accessibilityLabel("Close")
 
             Spacer()
 
@@ -72,47 +76,32 @@ struct SheetHeader: View {
         .padding(16)
         .padding(.bottom, 20)
     }
-}
 
-/// The dimmed pop-up with an OK button, used when a delete isn't allowed.
-struct NoticePopUp: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let message: String
-    let onDismiss: () -> Void
-
-    var body: some View {
-        VStack {
-            Spacer()
-            ZStack {
-                RoundedRectangle(cornerRadius: 15)
-                    .foregroundStyle(colorScheme == .dark ? Color("Gray Card") : .white)
-
-                VStack(alignment: .center, spacing: 0) {
-                    Spacer()
-                    Text(message)
-                        .multilineTextAlignment(.center)
-                        .padding(10)
-                    Spacer()
-                    Divider()
-                        .padding(.horizontal, 5)
-                    Button("OK") {
-                        onDismiss()
-                    }
-                    .buttonStyle(.borderless)
-                    .padding(.vertical, 15)
+    /// The system glass close button on iOS 26 and later; the original gray circle before that.
+    @ViewBuilder
+    private var closeButton: some View {
+        if #available(iOS 26.0, *) {
+            Button(role: .close) {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+        } else {
+            Button {
+                dismiss()
+            } label: {
+                ZStack {
+                    Circle()
+                        .frame(width: 44)
+                        .foregroundStyle(Color("Gray Sheet Button"))
+                    Image("Xmark")
                 }
             }
-            .frame(height: 190)
-            .padding(.horizontal, 30)
-            Spacer()
         }
-        .background(
-            Color.black.opacity(0.65)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    onDismiss()
-                }
-        )
     }
 }
 

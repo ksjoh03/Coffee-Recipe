@@ -121,7 +121,7 @@ struct EditBeanView: View {
 
     private func save() {
         let newRoastDate = hasRoastDate ? roastDate : nil
-        let otherBeans = (roastery.beans ?? []).filter { $0.uuid != bean?.uuid }
+        let otherBeans = roastery.sortedBeans.filter { $0.uuid != bean?.uuid }
         let cleaned = CoffeeModel.cleanName(beanName)
 
         if otherBeans.contains(where: { CoffeeModel.cleanName($0.name) == cleaned }) {

@@ -210,6 +210,19 @@ final class TestStore {
         return try store.model.readBackup(at: url)
     }
 
+    /// Screens can still hold items from before an import for a moment. Reading them must not crash.
+    @Test func itemsFromBeforeAnImportAreSafeToRead() throws {
+        let store = try TestStore()
+        let (bean, grinder, tool) = try store.addSampleData()
+        let roastery = try #require(bean.roastery)
+        let backup = try export(store)
+
+        #expect(store.model.restore(backup))
+
+        #expect(roastery.sortedBeans.isEmpty)
+        #expect(bean.recipe(grinder: grinder, tool: tool) == nil)
+    }
+
     @Test func exportThenImportRestoresEverything() throws {
         let source = try TestStore()
         try source.addSampleData()

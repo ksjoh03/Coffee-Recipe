@@ -7,6 +7,14 @@ import Foundation
 import SwiftData
 
 /// A model with a stable id and a user-visible name, such as a grinder, tool, or roastery.
+extension PersistentModel {
+    /// False once the item has been deleted. Screens can briefly hold deleted items
+    /// after an import or merge, and reading their fields would crash.
+    var isAlive: Bool {
+        modelContext != nil && !isDeleted
+    }
+}
+
 protocol NamedModel: PersistentModel {
     var uuid: UUID { get }
     var createdAt: Date { get }

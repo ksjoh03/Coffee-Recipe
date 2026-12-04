@@ -14,8 +14,9 @@ struct HomeView: View {
 
     var body: some View {
         // A new mode loads a new set of grinders, tools, and roasteries.
+        // An import or merge rebuilds it too, so it never reads deleted items.
         HomeContent(mode: model.currentMode)
-            .id(model.currentMode)
+            .id("\(model.currentMode.rawValue)-\(model.dataGeneration)")
     }
 }
 
