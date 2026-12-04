@@ -238,9 +238,14 @@ On the iOS 27.2 iPhone 18 Pro simulator: launch 0.6 s once the simulator is warm
 - Record the measured times here. Not yet run on a real iPhone.
 - If a goal is missed, find the cause before moving on.
 
-## Before App Store release
+## Before TestFlight and App Store release
 
-- [ ] Deploy the CloudKit schema to production in the CloudKit Console. After this, the data structure can only gain new fields, so finish and test the models first.
+- [x] Add a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no data collected, UserDefaults with reason CA92.1.
+- [x] Set `ITSAppUsesNonExemptEncryption` to NO, so App Store Connect doesn't ask about encryption for every build.
+- [ ] Create the development schema: run a debug build on an iPhone signed in to iCloud. Add one of everything with every field filled in: a grinder, a tool, a roastery, a bean with a roast date, an espresso recipe with yield, shot time, and notes, and a drip recipe with temperature and pours.
+- [ ] Deploy the CloudKit schema to production in the CloudKit Console. TestFlight and App Store builds use production, so sync won't work for testers until this is done. After this, the data structure can only gain new fields, so finish and test the models first.
+- [ ] Create the app in App Store Connect with bundle ID `com.johkeonsang.Coffee-Recipe`, or use the existing record. Raise the build number above any earlier upload.
+- [ ] In Xcode, choose Product > Archive with "Any iOS Device (arm64)" as the destination, then Distribute App > App Store Connect > Upload.
 
 ## Feature ideas for later
 

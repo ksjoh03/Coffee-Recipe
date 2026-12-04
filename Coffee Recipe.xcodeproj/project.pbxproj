@@ -176,11 +176,11 @@
 					1B80A4AF2E54076400EA9063 = {
 						CreatedOnToolsVersion = 16.4;
 					};
-					1BC0FFEE0000000000000105 = {
+					1BC0FFEE0000000000000005 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 1B80A4AF2E54076400EA9063;
 					};
-					1BC0FFEE0000000000000005 = {
+					1BC0FFEE0000000000000105 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 1B80A4AF2E54076400EA9063;
 					};
@@ -566,7 +566,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
 	};
 	rootObject = 1B80A4A82E54076400EA9063 /* Project object */;
 }
