@@ -125,6 +125,22 @@ final class TestStore {
         #expect(bean.roastAgeText(now: now, calendar: calendar) == nil)
     }
 
+    @Test func beanGridKeepsPhoneSizeAndAddsColumnsWhenWide() {
+        // Phones: two columns, the same card size as before.
+        let phoneWidths: [CGFloat] = [375, 393, 440]
+        for width in phoneWidths {
+            let grid = BeanGrid(width: width)
+            #expect(grid.columns == 2)
+            #expect(abs(grid.cardSize - (width - 90) / 2) < 0.001)
+        }
+        // Wide screens fit more cards, which stay near phone size.
+        let wide = BeanGrid(width: 890)
+        #expect(wide.columns == 4)
+        #expect(wide.cardSize >= BeanGrid.minimumCardSize && wide.cardSize < 220)
+        // Never fewer than two columns, even when very narrow.
+        #expect(BeanGrid(width: 200).columns == 2)
+    }
+
     @Test func ratioUsesYieldOrTotalWater() throws {
         let store = try TestStore()
         let recipe = Recipe()

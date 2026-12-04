@@ -153,7 +153,7 @@ Small additions that were not in the plan:
 - **Delete Recipe** button on the recipe edit screen. Without it, a grinder or tool used by a recipe could never be deleted.
 - Deleting a roastery asks for confirmation and says how many beans go with it.
 - A **Done** button above the number keyboard, which has no return key.
-- Two test targets: `Coffee RecipeTests` (20 unit tests) and `Coffee RecipeUITests` (3 UI tests, including one that screenshots each screen), both in the shared scheme.
+- Two test targets: `Coffee RecipeTests` (21 unit tests) and `Coffee RecipeUITests` (3 UI tests, including one that screenshots each screen), both in the shared scheme.
 - Accessibility labels on the color choices, the add-bean button, the close button, and the recipe fields. They help VoiceOver and let the UI tests find each field.
 - Debug-only launch options, not in release builds:
   - `-uiTesting` uses a separate local store with sync off. Add `-uiTestingReset` to start it empty.
@@ -167,6 +167,8 @@ The app supports iOS 18.0 and later and is built with the iOS 27.2 SDK. On iOS 2
 - The sheet close button uses the system glass close button on iOS 26 and later, and the original gray circle before that.
 - The custom dimmed "can't delete" pop-up is now a system alert on every version.
 - The recipe editor sits in a navigation container, so its keyboard Done button actually appears. Before this it never showed, on any iOS version.
+
+**iPhone Duo:** checked on the iOS 27.2 iPhone Duo simulator, closed, half-open, and open. The app fills each screen with no black bars, and its launch screen, iPad orientations, and resizing settings already meet the requirements. It uses none of the APIs that assume one fixed screen. The Home bean grid used to always show two columns sized to half the screen, so on the open Duo each card became a huge ~430-point square. It now fits as many columns as the width allows (four on the open Duo), with cards about phone size. Phones still show two columns at the same size as before. A unit test covers both.
 
 Left as the system default: partial-height sheets, such as Edit Bean, have a see-through glass background on iOS 26 and later.
 

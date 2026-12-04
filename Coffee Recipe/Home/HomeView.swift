@@ -83,11 +83,12 @@ private struct HomeContent: View {
                     }
                     .padding(30)
 
+                    let grid = BeanGrid(width: proxy.size.width)
                     ScrollView(showsIndicators: false) {
-                        LazyVGrid(columns: [GridItem(), GridItem()], spacing: 30) {
+                        LazyVGrid(columns: Array(repeating: GridItem(), count: grid.columns), spacing: 30) {
                             ForEach(roastery.sortedBeans) { bean in
                                 BeanCardView(
-                                    size: (proxy.size.width - 90) / 2,
+                                    size: grid.cardSize,
                                     color: Color(bean.colorName),
                                     name: bean.name,
                                     roastAge: bean.roastAgeText()
@@ -159,6 +160,23 @@ private struct HomeContent: View {
             SpeedLog.end("Open Home tab")
         }
         #endif
+    }
+}
+
+/// Columns and card size for the bean grid. Phones get two columns, as before;
+/// wider screens, such as an open iPhone Duo or an iPad, fit more cards of about the same size.
+struct BeanGrid {
+    let columns: Int
+    let cardSize: CGFloat
+
+    /// The smallest card before a column is dropped, in points.
+    static let minimumCardSize: CGFloat = 150
+
+    init(width: CGFloat) {
+        // Each column takes the card plus 30 points of space; the grid starts 30 points in.
+        let available = max(width - 30, 0)
+        columns = max(2, Int(available / (Self.minimumCardSize + 30)))
+        cardSize = max(available / CGFloat(columns) - 30, 0)
     }
 }
 
