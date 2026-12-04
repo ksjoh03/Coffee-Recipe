@@ -1,101 +1,78 @@
 //
-//  RoeasteryView.swift
+//  RoasteryView.swift
 //  Coffee Recipe
 //
-//  Created by Keonsang Joh on 8/23/25.
+//  Created by Keonsang Joh on 8/21/25.
 //
 
 import SwiftUI
-import FirebaseFirestore
+import SwiftData
 
 struct RoasteryView: View {
-    
+
     @Environment(CoffeeModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
-        
-    @State private var newRoastery: Roastery?
-    @State private var showPopUp = false
-    
+
+    @Query private var roasteries: [Roastery]
+
+    @State private var editor: EditTarget<Roastery>?
+    @State private var notice: String?
+    @State private var roasteryToDelete: Roastery?
+
+    init(mode: BrewMode) {
+        let raw = mode.rawValue
+        _roasteries = Query(filter: #Predicate<Roastery> { $0.modeRaw == raw }, sort: \Roastery.name)
+    }
+
     var body: some View {
+        let current = model.current(.roastery, in: roasteries)
+
         ZStack {
             VStack {
-                HStack {
-                    Button {
-                        dismiss()
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .frame(width: 44)
-                                .foregroundStyle(Color("Gray Sheet Button"))
-                            
-                            Image("Xmark")
-                        }
-                    }
-                    
-                    Spacer()
-                    
-                    Text("Roastery Selection")
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        .font(.system(size: 17, weight: .semibold))
-                        .padding(.trailing, 44)
-                    
-                    Spacer()
-                }
-                .padding(16)
-                .padding(.bottom, 20)
-                
+                SheetHeader(title: "Roastery Selection")
+
                 VStack(alignment: .leading, spacing: 0) {
                     Divider()
-                    
                     HStack {
                         Button("+ Add new roastery") {
-                            newRoastery = Roastery(name: "")
+                            editor = EditTarget(item: nil)
                         }
                         .font(.smallHeading)
-                        
                         Spacer()
                     }
                     .padding(.vertical, 17)
-                    
                     Divider()
-                    
+
                     List {
-                        let sortedArray = model.data.roasteries.sorted(by: {u1, u2 in
-                            u1.name < u2.name
-                        })
-                        
-                        ForEach(sortedArray) { roastery in
+                        ForEach(roasteries) { roastery in
                             HStack {
                                 Text(roastery.name)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                    .foregroundStyle(.primary)
                                     .font(.bigHeading)
                                     .padding(.vertical, 15)
-                                    .swipeActions(allowsFullSwipe: false) {
-                                        Button("Delete") {
-                                            if roastery.name != model.data.currentRoastery!.name {
-                                                model.deleteRoastery(roastery)
-                                            }
-                                            else {
-                                                showPopUp = true
-                                            }
-                                        }
-                                        .tint(.red)
-                                    }
-                                
                                 Spacer()
-                                
-                                if roastery.name == model.data.currentRoastery!.name {
+                                if roastery.uuid == current?.uuid {
                                     Image(systemName: "checkmark")
                                         .padding(.trailing, 10)
                                 }
                             }
+                            .contentShape(Rectangle())
+                            .swipeActions(allowsFullSwipe: false) {
+                                Button("Delete") {
+                                    if roastery.uuid == current?.uuid {
+                                        notice = "You cannot delete the current roastery.\nPlease select another roastery as your current roastery and try again."
+                                    } else {
+                                        roasteryToDelete = roastery
+                                    }
+                                }
+                                .tint(.red)
+                            }
                             .onTapGesture {
-                                model.updateCurrentRoastery(roastery)
+                                model.select(.roastery, roastery.uuid)
                                 dismiss()
                             }
                             .onLongPressGesture {
-                                newRoastery = roastery
+                                editor = EditTarget(item: roastery)
                             }
                         }
                         .listRowInsets(EdgeInsets())
@@ -104,58 +81,50 @@ struct RoasteryView: View {
                 }
                 .padding(.horizontal, 30)
             }
-            
-            if self.showPopUp {
-                VStack {
-                    Spacer()
-                    
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 15)
-                            .foregroundStyle(colorScheme == .dark ? Color("Gray Card") : .white)
-                        
-                        VStack(alignment: .center, spacing: 0) {
-                            Spacer()
-                            
-                            Text("You cannot delete the current roastery.\nPlease select another roastery as your current roastery and try again.")
-                                .multilineTextAlignment(.center)
-                                .padding(10)
-                            
-                            Spacer()
-                            
-                            Divider()
-                                .padding(.horizontal, 5)
-                            
-                            Button("OK") {
-                                showPopUp.toggle()
-                            }
-                            .buttonStyle(.borderless)
-                            .padding(.vertical, 15)
-                        }
-                    }
-                    .frame(height: 170)
-                    .padding(.horizontal, 30)
-                    
-                    Spacer()
+
+            if let notice {
+                NoticePopUp(message: notice) {
+                    self.notice = nil
                 }
-                .background(
-                    Color.black.opacity(0.65)
-                        .edgesIgnoringSafeArea(.all)
-                        .onTapGesture {
-                            self.showPopUp.toggle()
-                        }
-                )
-                    
             }
         }
-        .sheet(item: $newRoastery) { roastery in
-            let isEdit = roastery.name.trimmingCharacters(in: .whitespacesAndNewlines) != ""
-            
-            EditRoasteryView(roastery: roastery, isEditMode: isEdit)
-                .presentationDetents([.fraction(0.2)])
+        .confirmationDialog(
+            "Delete \(roasteryToDelete?.name ?? "this roastery")?",
+            isPresented: Binding(get: { roasteryToDelete != nil }, set: { if !$0 { roasteryToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: roasteryToDelete
+        ) { roastery in
+            Button("Delete Roastery", role: .destructive) {
+                _ = model.delete(roastery)
+            }
+        } message: { roastery in
+            let count = roastery.beans?.count ?? 0
+            Text("This also deletes its \(count) \(count == 1 ? "bean" : "beans") and their recipes.")
+        }
+        .sheet(item: $editor) { target in
+            EditNameView(
+                title: target.item == nil ? "Add Roastery" : "Edit Roastery",
+                placeholder: "Roastery name",
+                initialName: target.item?.name ?? "",
+                limit: 34,
+                duplicateMessage: "You already have a roastery with this name. Please choose a different name.",
+                isDuplicate: { model.isNameTaken($0, in: roasteries, excluding: target.item) },
+                onSave: { name in
+                    if let roastery = target.item {
+                        return model.rename(roastery, to: name)
+                    }
+                    return model.addRoastery(named: name)
+                }
+            )
+            .presentationDetents([.fraction(0.2)])
+            .saveErrorAlert()
         }
     }
 }
 
+#if DEBUG
 #Preview {
-    RoasteryView()
+    RoasteryView(mode: .espresso)
+        .previewEnvironment()
 }
+#endif

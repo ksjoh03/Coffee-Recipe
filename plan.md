@@ -1,0 +1,250 @@
+# Coffee Recipe: On-Device Storage and iCloud Sync Plan
+
+Status: **built; automated tests pass on iOS 18.5 and 26.4. iCloud and real-device checks are still to do.**
+Branch: `local-storage` (not committed)
+
+## Goal
+
+Remove login and Firebase. Store everything on the user's device and sync it through the user's own iCloud account, so there is no server cost. Users can also export a backup file and import it.
+
+## Decisions
+
+| Part | Decision |
+|---|---|
+| iOS versions | Minimum iOS 18.0 (lowered from 18.5); built with the latest SDK (iOS 27.2), so it runs on iOS 27 |
+| Storage | SwiftData, on the device |
+| Sync | iCloud (CloudKit private database), using the Apple Account signed in on the device |
+| Backup | JSON file, exported through the share sheet |
+| Existing Firebase data | Not migrated; everyone starts fresh |
+| Login and accounts | Removed |
+| Recipes per bean | One for each grinder and tool combination, as today |
+| Brew log | Not included |
+| Roast date | Optional date on each bean; the bean card shows days since roast |
+| Brew methods | Espresso and drip only |
+| Water temperature | Optional, on drip recipes |
+| Target shot time | Optional, on espresso recipes |
+| Recipe notes | Optional free text on every recipe |
+| Timer | Keeps the screen awake; sound and vibration when each step starts and ends |
+| Brew ratio | Shown on the recipe screen, calculated (espresso: yield ÷ dose; drip: total water ÷ dose) |
+
+### Details for the additions
+
+- Temperature is saved in Celsius and shown in the device's unit, °C or °F.
+- The screen stays awake only while the timer runs.
+- Sound follows the phone's silent switch; vibration still works when silent.
+- The ratio is hidden when the numbers it needs are missing.
+
+### Behavior
+
+| Part | Decision |
+|---|---|
+| Import | Replaces all current data on every synced device, after a confirmation that says so |
+| Deleting a grinder or tool that recipes use | Blocked with a message |
+| Deleting a roastery or bean | Also deletes what is inside it, as today |
+| Deleting the currently selected grinder, tool, or roastery | Blocked with a message, as today |
+| Settings heading | "Settings" instead of "Hello, name!" |
+| Pours | Same 5-row form, stored as a list |
+
+### Why SwiftData and not JSON for storage
+
+The old Firestore data was one nested block, so editing a recipe meant looping through roasteries, beans, and recipes. SwiftData stores linked objects that can be edited directly, and it can sync through iCloud. JSON is only used for backups, which are read or written all at once.
+
+### Cost
+
+- The developer pays nothing for storage or sync. Private iCloud data counts against each user's own iCloud storage, and this app's data is tiny.
+- iCloud sync requires a paid Apple Developer Program membership ($99/year), which is also needed to publish on the App Store.
+
+### Trade-offs accepted
+
+- Sync works only between devices signed in to the same Apple Account. It does not share data between people.
+- Users signed out of iCloud keep their data on that device only.
+- Changes can take seconds to minutes to reach other devices.
+- After release, the data structure can only gain new fields. Existing fields cannot be renamed or removed.
+- Lost data cannot be recovered by the developer.
+
+## Data model
+
+| Model | Fields | Links |
+|---|---|---|
+| `Grinder` | id, created at, name, mode | recipes |
+| `Tool` | id, created at, name, mode | recipes |
+| `Roastery` | id, created at, name, mode | beans |
+| `Bean` | id, created at, name, color, roast date (optional) | roastery, recipes |
+| `Recipe` | id, updated at, dose, grind low, grind high, yield (espresso), target shot time (espresso), water temperature (drip), notes | bean, grinder, tool, pour steps |
+| `PourStep` | id, position, grams, seconds | recipe (bloom is position 0) |
+
+- `mode` is `espresso` or `drip`, saved as text so it can be used in queries. Each mode keeps its own grinders, tools, and roasteries, as today.
+- Pour steps keep a `position`, because SwiftData does not keep the order of linked lists.
+- Grind levels stay as text, since grinders use different scales.
+- iCloud rules: every field has a default value, every link is optional and has a link back, and there are no unique constraints. Duplicate names, and a second recipe for the same bean, grinder, and tool, are checked in code.
+
+### Saved per device, not synced
+
+The current mode and each mode's current grinder, tool, and roastery are saved in the device's settings (`UserDefaults`), not in SwiftData. If they were synced, two devices could each create their own copy and show duplicates.
+
+- If a current item was deleted on another device, the app picks the first remaining one, or none.
+- Backups still include them, so an import restores the selections.
+
+## Sync rules
+
+- Each change is saved on the device first, then sent to iCloud in the background. The app works fully offline.
+- Two devices can create the same item before syncing, such as a grinder named "DF64" in espresso mode. When the app finds two items with the same name in the same mode, it merges them: it keeps the oldest one and moves everything linked to the other onto it.
+- When two recipes exist for the same bean, grinder, and tool, it keeps the one edited most recently.
+- A recipe whose grinder or tool was deleted on another device is hidden, not deleted.
+- Settings shows the sync status: on, signed out of iCloud, or iCloud storage full.
+
+## App flow
+
+1. **First launch:** straight to the existing "Add a grinder and tool to get started" screen, with an **Import Backup** button. When iCloud is on, it notes that data from other devices may take a minute to appear.
+2. **Normal launch:** straight to Home.
+3. **Settings:** Account and Log Out are replaced by the sync status, **Export Backup**, and **Import Backup**.
+
+## Backup rules
+
+- The file contains a format version, so later app versions can still read old backups.
+- The whole file is checked before any existing data changes.
+- A damaged file, a different kind of file, or a newer unsupported version shows an error and changes nothing.
+
+## Error handling
+
+- If a save fails, show an error instead of failing silently.
+- If the saved data cannot be opened, show an error and leave the file alone. Never erase it automatically.
+- If iCloud storage is full, show a message; data stays saved on the device.
+
+## Bugs to fix
+
+- [x] A new recipe can vanish after its timer resets, because `addRecipe` does not update the selected bean. (The recipe screen now reads recipes from the bean itself.)
+- [x] The timer crashes when a time is not a whole number, such as a pasted `1.5`. (Times must be whole seconds to save; covered by a unit test.)
+- [x] Start does nothing when a drip recipe has no bloom. (The timer starts at the first step, bloom or not. Fixed in code, not covered by a test.)
+
+These disappear with Firebase:
+
+- The mode can be saved as `"error"` after a failed load.
+- Switching modes can reload before the new mode is saved.
+- Duplicate or lost roasteries caused by multi-step writes.
+- The account deletion, password, and email problems.
+
+## Build order
+
+- [x] **1. Models:** create the SwiftData models above and the per-device settings.
+- [x] **2. Backup:** JSON converter and import checks, with tests for export, import, and bad files.
+- [x] **3. Screens:** update the first-launch screen, add backup options and sync status, and move Home, Roastery, Bean, Recipe, Grinder, and Tool to SwiftData with the same look.
+- [x] **4. Recipe screen:** rebuild the timer around the list of pours, and add the new fields, notes, ratio, keep-awake, sound, and vibration.
+- [x] **5. iCloud:** turn on the iCloud capability with a CloudKit container and remote notifications, connect SwiftData to it, and add the duplicate merge. Uses the project's existing team and bundle ID (`com.johkeonsang.Coffee-Recipe`), with the container `iCloud.com.johkeonsang.Coffee-Recipe`. Creating the container may need you to be signed in to your developer account in Xcode.
+- [x] **6. Cleanup:** remove everything in the next section.
+- [x] **7. Check:** run the test list below, including the speed test. Automated parts done; the rest needs a real device, two devices for iCloud, or the iOS 27 simulator.
+
+## Files to remove
+
+- `Authentication/` (both files)
+- `Settings/Account/` (all five files)
+- `DataService.swift`
+- `GoogleService-Info.plist`
+- `Models/Coffee.swift` and `Models/UserData.swift`
+- `AppDelegate` and the Firebase setup in `CoffeeRecipe.swift`
+- Firebase packages, the Crashlytics script, and the `-ObjC` linker flag in the Xcode project
+
+The Xcode project's minimum iOS version also changes from 18.5 to 18.0.
+
+## Changes made while building
+
+Small additions that were not in the plan:
+
+- **Delete Recipe** button on the recipe edit screen. Without it, a grinder or tool used by a recipe could never be deleted.
+- Deleting a roastery asks for confirmation and says how many beans go with it.
+- A **Done** button above the number keyboard, which has no return key.
+- Two test targets: `Coffee RecipeTests` (19 unit tests) and `Coffee RecipeUITests` (2 UI tests), both in the shared scheme.
+- Accessibility labels on the color choices, the add-bean button, the close button, and the recipe fields. They help VoiceOver and let the UI tests find each field.
+- Debug-only launch options, not in release builds:
+  - `-uiTesting` uses a separate local store with sync off. Add `-uiTestingReset` to start it empty.
+  - `-speedTest` fills a separate local store with the speed test data. Add `-speedTestBackup` to also time an export and an import.
+- Previews are debug-only, so release builds compile.
+
+## How to run the tests
+
+In Xcode, choose Product > Test, or from Terminal:
+
+```bash
+xcodebuild test -project "Coffee Recipe.xcodeproj" -scheme "Coffee Recipe" -destination "platform=iOS Simulator,name=iPhone 16" -parallel-testing-enabled NO
+```
+
+The UI tests take about 3 minutes. Speed times are written to the simulator's log; read them with:
+
+```bash
+xcrun simctl spawn booted log show --last 30m --predicate 'category == "SpeedTest"'
+```
+
+## Test list
+
+- [x] Create recipes in both espresso and drip mode, and restart the app (UI test)
+- [ ] Rename and delete grinders, tools, roasteries, and beans. Done: deleting a grinder, and the block on deleting the current one (UI test); deleting a roastery removes its beans, recipes, and pours (unit test). Not yet: renaming, and deleting tools and beans in the app.
+- [ ] Add, change, and clear a bean's roast date, and check the days-since-roast count. Done: adding one shows "Roasted today" (UI test); the day count (unit test). Not yet: changing and clearing it.
+- [ ] Run the drip timer to the end, cancel it, and run it right after adding a recipe. Done: run to the end right after adding (UI test). Not yet: Cancel.
+- [ ] Confirm the screen stays awake during the timer, and sound and vibration play at each step. Needs a real iPhone.
+- [x] Check temperature, shot time, notes, and ratio on both modes (UI test, values filled in; the ratio math has a unit test)
+- [ ] Export, delete the app, reinstall, import, and confirm everything returns. Done: export then import restores everything (unit test, and in the app with the speed test data); Export opens the share sheet (UI test). Not yet: picking the file in the Files picker, which UI tests can't drive reliably.
+- [x] Import a damaged file and confirm existing data is unchanged (unit tests: damaged, wrong kind, and newer version)
+- [ ] Check light mode, dark mode, and iPad
+- [ ] Run the app on the oldest and newest supported versions. Done: iOS 18.5 (all tests) and iOS 26.4 (unit tests and the main UI test). Not yet: iOS 27, whose simulator is not installed (several GB to download, only with your OK).
+- [x] Run the speed test below
+
+### iCloud tests
+
+Needs two devices, or a device and the simulator, signed in to the same Apple Account.
+
+- [ ] Add, edit, and delete on one device, and confirm the change appears on the other
+- [ ] Make changes offline, reconnect, and confirm they sync
+- [ ] Create the same grinder on both devices before they sync, and confirm they merge into one
+- [ ] Delete the app, reinstall, and confirm the data returns from iCloud
+- [ ] Sign out of iCloud and confirm the app still works on the device
+- [ ] Import a backup and confirm the other device ends up with the same data
+
+### Speed test
+
+Fill the app with about 10 times a heavy user's data, then time the main actions. Run it with sync turned off, so the test data is not uploaded to iCloud.
+
+**Test data:** 100 roasteries, 500 beans, 2,000 recipes, and 10,000 pour steps, split across both modes. It is created by a debug-only option that is not included in release builds.
+
+| Action | Goal | Measured (2026-12-04) | Result |
+|---|---|---|---|
+| App launch to Home screen | Under 1 second | 0.3–0.9 s | Met |
+| Open a bean's recipe | Under 100 ms | 41 ms | Met |
+| Save a recipe edit | Under 100 ms, with no visible stutter | 9 ms | Met |
+| Switch mode | Under 100 ms | 7 ms | Met |
+| Export a backup | Under 2 seconds | 0.5 s | Met |
+| Import that backup | Under 3 seconds, with progress shown if it takes longer than a moment | 2.9–3.2 s | Borderline |
+
+Measured on the iOS 18.5 iPhone 16 simulator, debug build. Creating the test data takes about 1 second on first launch, which is why that launch takes 1.3–1.9 s.
+
+**Why import is borderline:** about 2 of the 3 seconds go to deleting the existing 14,600 items. Each one is deleted separately, rather than in one bulk delete, because iCloud only syncs deletions made that way. Deleting from the roasteries down was tried and was slower (2.8 s just to save). The test data is about 10 times a heavy user's, so a real import should take well under a second. The "Importing…" overlay shows while it runs, but the screen doesn't respond until it finishes.
+
+- Run it in the simulator, and on a real iPhone if one is available, since the simulator uses the Mac's faster hardware.
+- Record the measured times here. Not yet run on a real iPhone.
+- If a goal is missed, find the cause before moving on.
+
+## Before App Store release
+
+- [ ] Deploy the CloudKit schema to production in the CloudKit Console. After this, the data structure can only gain new fields, so finish and test the models first.
+
+## Feature ideas for later
+
+None of these are in the first version. "Changes data" means it would affect the models.
+
+| Idea | Changes data | Suggested |
+|---|---|---|
+| More bean details: roast level, origin, process | Yes | Later |
+| More brew methods, such as French press, AeroPress, or moka pot | Yes | Later |
+| Scale a recipe to a different dose | No | Later |
+| Copy a recipe to another bean | No | Later |
+| Show a bean's recipes for other grinders and tools when none match | No | Later |
+| More than 5 pours | No | Later |
+| Espresso shot timer | No | Later |
+| Search, sort, and archive beans | Archive only | Later |
+| Share one recipe with a friend as a file | No | Later |
+| Backup reminder | No | Later |
+| Text that follows the system text size (sizes are fixed today) | No | Later |
+| Home screen widget, Live Activity timer, Apple Watch | No | Much later |
+
+## Open questions
+
+None. All decisions above are approved, and the developer account is paid.

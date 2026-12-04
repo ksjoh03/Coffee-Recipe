@@ -1,0 +1,253 @@
+//
+//  CoffeeRecipeUITests.swift
+//  Coffee RecipeUITests
+//
+//  Drives the app in the simulator. Uses a separate local store with sync off,
+//  so it never touches real data or iCloud.
+//
+
+import XCTest
+
+final class CoffeeRecipeUITests: XCTestCase {
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: - Helpers
+
+    private func launch(reset: Bool) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"] + (reset ? ["-uiTestingReset"] : [])
+        app.launch()
+        return app
+    }
+
+    private func wait(_ element: XCUIElement, _ timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing: \(element)", file: file, line: line)
+    }
+
+    /// A text field or multi-line text field by its label or placeholder.
+    private func field(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        let textField = app.textFields[name]
+        return textField.exists ? textField : app.textViews[name]
+    }
+
+    private func type(_ app: XCUIApplication, _ name: String, _ text: String) {
+        let element = field(app, name)
+        wait(element)
+        element.tap()
+        element.typeText(text)
+    }
+
+    private func closeKeyboard(_ app: XCUIApplication) {
+        let done = app.buttons["Done"]
+        if done.waitForExistence(timeout: 2) { done.tap() }
+    }
+
+    /// Swipes the whole list row, so a short label isn't read as a tap.
+    private func swipeRow(_ app: XCUIApplication, _ name: String) {
+        let cell = app.cells.containing(.staticText, identifier: name).firstMatch
+        let target = cell.exists ? cell : app.staticTexts[name]
+        target.swipeLeft()
+    }
+
+    private func addBasics(_ app: XCUIApplication, grinder: String, tool: String, roastery: String, bean: String, color: String) {
+        wait(app.staticTexts["Add a grinder and tool to get started"])
+        type(app, "Grinder Name", grinder)
+        type(app, "Tool Name", tool)
+        app.buttons["Go"].tap()
+
+        wait(app.buttons["Tap to add a new roastery"])
+        app.buttons["Tap to add a new roastery"].tap()
+        type(app, "Roastery name", roastery)
+        app.buttons["Add"].tap()
+        wait(app.staticTexts[roastery])
+
+        app.buttons["Add bean"].tap()
+        type(app, "Bean name", bean)
+        app.buttons["color-\(color)"].tap()
+        app.buttons["Add"].tap()
+        wait(app.staticTexts[bean])
+    }
+
+    // MARK: - Main flow
+
+    func testEspressoDripTimerAndRestart() throws {
+        var app = launch(reset: true)
+
+        // First launch: onboarding with import.
+        wait(app.staticTexts["Add a grinder and tool to get started"])
+        XCTAssertTrue(app.buttons["Import Backup"].exists)
+
+        // Espresso: grinder, tool, roastery, bean with roast date, recipe.
+        type(app, "Grinder Name", "DF64")
+        type(app, "Tool Name", "Linea Mini")
+        app.buttons["Go"].tap()
+        wait(app.buttons["Tap to add a new roastery"])
+        app.buttons["Tap to add a new roastery"].tap()
+        type(app, "Roastery name", "Stumptown")
+        app.buttons["Add"].tap()
+        wait(app.staticTexts["Stumptown"])
+        XCTAssertTrue(app.staticTexts["Espresso Mode"].exists)
+
+        app.buttons["Add bean"].tap()
+        type(app, "Bean name", "Hair Bender")
+        app.buttons["color-Dark Red"].tap()
+        let roastToggle = app.switches["Roast date"]
+        wait(roastToggle)
+        roastToggle.switches.firstMatch.exists ? roastToggle.switches.firstMatch.tap() : roastToggle.tap()
+        app.buttons["Add"].tap()
+        wait(app.staticTexts["Hair Bender"])
+        wait(app.staticTexts["Roasted today"])
+
+        app.staticTexts["Hair Bender"].tap()
+        wait(app.buttons["Tap to add recipe"])
+        app.buttons["Tap to add recipe"].tap()
+        type(app, "Beans", "18")
+        type(app, "Grind level low", "12")
+        type(app, "Grind level high", "14")
+        type(app, "Extraction", "36")
+        type(app, "Shot Time", "28")
+        closeKeyboard(app)
+        type(app, "Notes", "Grind finer if sour")
+        closeKeyboard(app)
+        app.buttons["Add"].tap()
+
+        wait(app.staticTexts["18g"])
+        XCTAssertTrue(app.staticTexts["12 - 14"].exists)
+        XCTAssertTrue(app.staticTexts["36g"].exists)
+        XCTAssertTrue(app.staticTexts["28s"].exists)
+        XCTAssertTrue(app.staticTexts["1:2"].exists)
+        XCTAssertTrue(app.staticTexts["Grind finer if sour"].exists)
+        app.buttons["Close"].tap()
+
+        // Data survives a restart.
+        app.terminate()
+        app = launch(reset: false)
+        wait(app.staticTexts["Stumptown"])
+        wait(app.staticTexts["Hair Bender"])
+        app.staticTexts["Hair Bender"].tap()
+        wait(app.staticTexts["18g"])
+        app.buttons["Close"].tap()
+
+        // Drip mode has its own grinders, tools, and roasteries.
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Drip"].tap()
+        app.tabBars.buttons["Home"].tap()
+        addBasics(app, grinder: "C40", tool: "V60", roastery: "Onyx", bean: "Geometry", color: "Grape")
+
+        app.staticTexts["Geometry"].tap()
+        wait(app.buttons["Tap to add recipe"])
+        app.buttons["Tap to add recipe"].tap()
+        type(app, "Beans", "15")
+        type(app, "Grind level low", "20")
+        type(app, "Grind level high", "22")
+        type(app, "Water Temperature", "93")
+        type(app, "Bloom", "30")
+        type(app, "Bloom time", "2")
+        type(app, "1st Pour", "100")
+        type(app, "1st Pour time", "2")
+        closeKeyboard(app)
+        app.buttons["Add"].tap()
+
+        wait(app.staticTexts["15g"])
+        XCTAssertTrue(app.staticTexts["1:8.7"].exists)
+        XCTAssertTrue(app.staticTexts["Bloom"].exists)
+        XCTAssertTrue(app.staticTexts["1st Pour"].exists)
+        XCTAssertTrue(app.staticTexts["130g"].exists)
+
+        // Timer: bloom, then first pour, then done.
+        app.buttons["Start"].tap()
+        wait(app.staticTexts["Tap the screen to start your bloom"])
+        app.staticTexts["Tap the screen to start your bloom"].tap()
+        wait(app.staticTexts["Tap the screen to start your first pour"], 10)
+        app.staticTexts["Tap the screen to start your first pour"].tap()
+        let done = app.buttons["Your Coffee is done! Enjoy!"]
+        wait(done, 10)
+        done.tap()
+        wait(app.buttons["Start"])
+        app.buttons["Close"].tap()
+
+        // The current grinder can't be deleted; an unused one can.
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Change or Edit grinder"].tap()
+        wait(app.buttons["+ Add new grinder"])
+        app.buttons["+ Add new grinder"].tap()
+        type(app, "Grinder name", "Ode")
+        app.buttons["Add"].tap()
+        // Adding makes it current and keeps the list open; tap C40 to switch back.
+        wait(app.staticTexts["Ode"])
+        app.staticTexts["C40"].tap()
+        wait(app.buttons["Change or Edit grinder"])
+        app.buttons["Change or Edit grinder"].tap()
+        wait(app.staticTexts["Ode"])
+        swipeRow(app, "Ode")
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["Ode"].waitForNonExistence(timeout: 5))
+        swipeRow(app, "C40")
+        app.buttons["Delete"].tap()
+        wait(app.staticTexts["You cannot delete the current grinder.\nPlease select another grinder as your current grinder and try again."])
+        app.buttons["OK"].tap()
+        app.buttons["Close"].tap()
+
+        // Export opens the share sheet.
+        app.buttons["Export backup"].tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        let saveToFiles = app.buttons["Save to Files"]
+        let appeared = shareSheet.waitForExistence(timeout: 10) || saveToFiles.exists
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Export share sheet"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCTAssertTrue(appeared, "The share sheet didn't appear")
+    }
+
+    // MARK: - Speed test
+
+    /// Prints timings to the device log. Read them with:
+    /// xcrun simctl spawn booted log show --last 30m --predicate 'category == "SpeedTest"'
+    func testSpeed() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-speedTest"]
+        app.launch()
+        // The first launch creates the test data.
+        wait(app.staticTexts["Espresso Roastery 01"], 180)
+
+        // Measure launch with the data already saved.
+        app.terminate()
+        app.launch()
+        wait(app.staticTexts["Espresso Roastery 01"], 30)
+
+        // Open a bean's recipe and save an edit.
+        app.staticTexts["Bean 1"].tap()
+        wait(app.buttons["Edit"])
+        app.buttons["Edit"].tap()
+        let beans = app.textFields["Beans"]
+        wait(beans)
+        beans.tap()
+        beans.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "19")
+        closeKeyboard(app)
+        app.buttons["Save"].tap()
+        wait(app.staticTexts["19g"])
+        app.buttons["Close"].tap()
+
+        // Switch mode, then open Home.
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Drip"].tap()
+        app.tabBars.buttons["Home"].tap()
+        wait(app.staticTexts["Drip Roastery 01"])
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Espresso"].tap()
+        app.tabBars.buttons["Home"].tap()
+        wait(app.staticTexts["Espresso Roastery 01"])
+
+        // Export and import all the data.
+        app.terminate()
+        app.launchArguments = ["-speedTest", "-speedTestBackup"]
+        app.launch()
+        wait(app.staticTexts["Espresso Roastery 01"], 30)
+        sleep(15)
+        XCTAssertTrue(app.staticTexts["Espresso Roastery 01"].exists)
+    }
+}

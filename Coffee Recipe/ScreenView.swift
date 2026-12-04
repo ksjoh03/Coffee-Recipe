@@ -1,63 +1,64 @@
 //
-//  HomeView.swift
+//  ScreenView.swift
 //  Coffee Recipe
 //
 //  Created by Keonsang Joh on 8/19/25.
 //
 
 import SwiftUI
-import FirebaseAuth
+import CloudKit
+import CoreData
 
+/// The root view. It keeps sync status current and merges duplicates that sync can create.
 struct ScreenView: View {
-    
+
     @Environment(CoffeeModel.self) private var model
-    
-    @State private var screen: [String] = []
-    @State private var handle: AuthStateDidChangeListenerHandle?
-    
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        NavigationStack(path: $screen) {
-            VStack {
-                
+        MainView()
+            .task {
+                model.mergeDuplicates()
+                await model.refreshSyncStatus()
+                #if DEBUG
+                try? await Task.sleep(for: .seconds(1))
+                SpeedTestData.runBackupRoundTripIfRequested(model)
+                #endif
             }
-            .navigationDestination(for: String.self) { s in
-                if s == "Content" {
-                    MainView()
-                        .navigationBarBackButtonHidden(true)
-                }
-                else if s == "Auth" {
-                    LoginView()
-                        .navigationBarBackButtonHidden(true)
-                }
-            }
-        }
-        .onAppear {
-            //Listen for the auth state change      
-            handle = Auth.auth().addStateDidChangeListener { auth, user in
-                // Check if user is logged in
-                if user != nil {
-                    // User is signed in.
-                    // if so screen = [Content]
-                    screen = ["Content"]
-                    model.userId = user!.uid
-                    model.userEmail = user!.email!
-                    if let displayName = user!.displayName {
-                        model.name = displayName
-                    }
-                }
-                else {
-                    // No user is signed in.
-                    // else screen = [Auth]
-                    screen = ["Auth"]
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    model.mergeDuplicates()
+                    Task { await model.refreshSyncStatus() }
                 }
             }
-        }
-        .onDisappear {
-            Auth.auth().removeStateDidChangeListener(handle!)
-        }
+            // Changes arrived from iCloud.
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: .NSPersistentStoreRemoteChange)
+                    .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            ) { _ in
+                model.mergeDuplicates()
+            }
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: .CKAccountChanged)
+                    .receive(on: RunLoop.main)
+            ) { _ in
+                Task { await model.refreshSyncStatus() }
+            }
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: NSPersistentCloudKitContainer.eventChangedNotification)
+                    .receive(on: RunLoop.main)
+            ) { notification in
+                model.handleCloudEvent(notification)
+            }
     }
 }
 
+#if DEBUG
 #Preview {
     ScreenView()
+        .previewEnvironment()
 }
+#endif

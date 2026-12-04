@@ -8,37 +8,44 @@
 import SwiftUI
 
 struct BeanCardView: View {
-    
+
     @Environment(\.colorScheme) private var colorScheme
-    
+
     var size: CGFloat
     var color: Color
     var name: String
-    
+    var roastAge: String? = nil
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 15)
                 .foregroundStyle(colorScheme == .dark ? Color("Gray Card") : .white)
                 .shadow(color: colorScheme == .dark ? Color(red: 126/255, green: 126/255, blue: 126/255, opacity: 0.25) : Color(red: 0, green: 0, blue: 0, opacity: 0.25), radius: 4, x: 4, y: 4)
-            
+
             Rectangle()
                 .frame(width: size/3.5, height: size)
                 .foregroundStyle(color)
                 .clipShape(.rect(bottomTrailingRadius: 15, topTrailingRadius: 15))
                 .shadow(color: colorScheme == .dark ? Color(red: 126/255, green: 126/255, blue: 126/255, opacity: 0.25) : Color(red: 0, green: 0, blue: 0, opacity: 0.25), radius: 10, x: -4, y: 0)
                 .padding(.leading, size-size/3.5)
-            
+
             HStack {
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
                     Spacer()
-                    HStack {
-                        Text(name)
-                            .font(.smallHeading)
-                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        Spacer()
+
+                    Text(name)
+                        .font(.smallHeading)
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let roastAge {
+                        Text(roastAge)
+                            .font(.regularText)
+                            .foregroundStyle(Color.hintGray)
                     }
                 }
                 .frame(width: size/1.7)
+
                 Spacer()
             }
             .padding(.leading, 15)
@@ -50,5 +57,5 @@ struct BeanCardView: View {
 }
 
 #Preview {
-    BeanCardView(size: 156, color: Color("Dark Red"), name: "Hair Bender")
+    BeanCardView(size: 156, color: Color("Dark Red"), name: "Hair Bender", roastAge: "12 days since roast")
 }

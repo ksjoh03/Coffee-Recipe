@@ -8,548 +8,293 @@
 import SwiftUI
 
 struct EditRecipeView: View {
-    
+
     @Environment(CoffeeModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) var colorScheme
-    
-    var recipe: Recipe
-    var isEditMode: Bool
-    @Binding var display: Bool
-    
-    @State private var amount: String = ""
-    @State private var grindLevelLow: String = ""
-    @State private var grindLevelHigh: String = ""
-    @State private var extraction: String = ""
-    @State private var bloom: String = ""
-    @State private var bloomTime: String = ""
-    @State private var firstPour: String = ""
-    @State private var firstPourTime: String = ""
-    @State private var secondPour: String = ""
-    @State private var secondPourTime: String = ""
-    @State private var thirdPour: String = ""
-    @State private var thirdPourTime: String = ""
-    @State private var fourthPour: String = ""
-    @State private var fourthPourTime: String = ""
-    @State private var fifthPour: String = ""
-    @State private var fifthPourTime: String = ""
-    
+
+    let bean: Bean
+    let mode: BrewMode
+    let grinder: Grinder
+    let tool: Tool
+    /// Nil when adding a new recipe.
+    let recipe: Recipe?
+
+    private struct PourRow: Equatable {
+        var grams = ""
+        var seconds = ""
+    }
+
+    @State private var dose = ""
+    @State private var grindLow = ""
+    @State private var grindHigh = ""
+    @State private var yieldGrams = ""
+    @State private var shotTime = ""
+    @State private var temperature = ""
+    @State private var notes = ""
+    /// Row 0 is the bloom; rows 1 and up are pours.
+    @State private var rows = Array(repeating: PourRow(), count: 6)
+    @State private var showDeleteConfirmation = false
+
+    private var isEditMode: Bool { recipe != nil }
+
     var body: some View {
+        let check = validate()
+
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(isEditMode ? "Edit Recipe" : "Add Recipe")
                     .font(.bigHeading)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .foregroundStyle(.primary)
                     .padding(.bottom, 30)
-                
-                Text("Beans:")
-                    .font(.smallHeading)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
-                    .padding(.bottom, 5)
-                
-                HStack {
-                    TextField("", text: $amount)
-                        .keyboardType(.decimalPad)
-                        .font(.mainText)
-                        .padding(10)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(Color("Gray Text Box"))
-                        )
-                        .frame(width: 60)
-                        .onChange(of: amount) { oldValue, newValue in
-                            amount = TextHelper.limitChars(amount, limit: 4)
-                        }
-                    
-                    Text("g")
-                        .font(.mainText)
-                    
-                    Spacer()
-                }
-                .padding(.bottom, 20)
-                
+
+                numberField("Beans:", text: $dose, unit: "g", limit: 4, keyboard: .decimalPad)
+                    .padding(.bottom, 20)
+
                 Text("Grind Level:")
                     .font(.smallHeading)
-                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                    .foregroundStyle(.primary)
                     .padding(.bottom, 5)
-                
+
                 HStack {
-                    TextField("", text: $grindLevelLow)
-                        .keyboardType(.numberPad)
-                        .font(.mainText)
-                        .padding(10)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(Color("Gray Text Box"))
-                        )
-                        .frame(width: 60)
-                        .onChange(of: grindLevelLow) { oldValue, newValue in
-                            grindLevelLow = TextHelper.limitChars(grindLevelLow, limit: 3)
-                        }
+                    limitedField($grindLow, label: "Grind level low", limit: 4, keyboard: .decimalPad)
                     Text(" - ")
                         .font(.mainText)
-                    TextField("", text: $grindLevelHigh)
-                        .keyboardType(.numberPad)
-                        .font(.mainText)
-                        .padding(10)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(Color("Gray Text Box"))
-                        )
-                        .frame(width: 60)
-                        .onChange(of: grindLevelHigh) { oldValue, newValue in
-                            grindLevelHigh = TextHelper.limitChars(grindLevelHigh, limit: 3)
-                        }
+                    limitedField($grindHigh, label: "Grind level high", limit: 4, keyboard: .decimalPad)
                 }
                 .padding(.bottom, 20)
-                
-                if model.currentExtractionMode == "espresso" {
-                    Text("Extraction:")
-                        .font(.smallHeading)
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        .padding(.bottom, 5)
-                    
+
+                if mode == .espresso {
                     HStack {
-                        TextField("", text: $extraction)
-                            .keyboardType(.numberPad)
-                            .font(.mainText)
-                            .padding(10)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20)
-                                    .stroke(Color("Gray Text Box"))
-                            )
-                            .frame(width: 60)
-                            .onChange(of: extraction) { oldValue, newValue in
-                                extraction = TextHelper.limitChars(extraction, limit: 3)
-                            }
-                        
-                        Text("g")
-                            .font(.mainText)
+                        numberField("Extraction:", text: $yieldGrams, unit: "g", limit: 4, keyboard: .decimalPad)
+                            .padding(.trailing, 40)
+                        numberField("Shot Time:", text: $shotTime, unit: "s", limit: 3, keyboard: .numberPad)
                     }
                     .padding(.bottom, 20)
                 }
-                
-                else if model.currentExtractionMode == "drip" {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Bloom:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $bloom)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: bloom) { oldValue, newValue in
-                                        bloom = TextHelper.limitChars(bloom, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
+                else {
+                    numberField("Water Temperature:", text: $temperature, unit: TemperatureText.unitSymbol, limit: 5, keyboard: .decimalPad)
+                        .padding(.bottom, 20)
+
+                    ForEach(rows.indices, id: \.self) { index in
+                        HStack {
+                            numberField(rowTitle(index), text: $rows[index].grams, unit: "g", limit: 4, keyboard: .decimalPad)
+                                .padding(.trailing, 40)
+                            numberField("Time:", label: "\(rowTitle(index).dropLast()) time", text: $rows[index].seconds, unit: "s", limit: 3, keyboard: .numberPad)
                         }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $bloomTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: bloomTime) { oldValue, newValue in
-                                        bloomTime = TextHelper.limitChars(bloomTime, limit: 3)
-                                    }
-                                
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
+                        .padding(.bottom, index == rows.count - 1 ? 20 : 10)
                     }
-                    .padding(.bottom, 10)
-                    
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("1st Pour:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $firstPour)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: firstPour) { oldValue, newValue in
-                                        firstPour = TextHelper.limitChars(firstPour, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
-                        }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $firstPourTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: firstPourTime) { oldValue, newValue in
-                                        firstPourTime = TextHelper.limitChars(firstPourTime, limit: 3)
-                                    }
-                                
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
-                    }
-                    .padding(.bottom, 10)
-                    
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("2nd Pour:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $secondPour)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: secondPour) { oldValue, newValue in
-                                        secondPour = TextHelper.limitChars(secondPour, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
-                        }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $secondPourTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: secondPourTime) { oldValue, newValue in
-                                        secondPourTime = TextHelper.limitChars(secondPourTime, limit: 3)
-                                    }
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
-                    }
-                    .padding(.bottom, 10)
-                    
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("3rd Pour:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $thirdPour)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: thirdPour) { oldValue, newValue in
-                                        thirdPour = TextHelper.limitChars(thirdPour, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
-                        }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $thirdPourTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: thirdPourTime) { oldValue, newValue in
-                                        thirdPourTime = TextHelper.limitChars(thirdPourTime, limit: 3)
-                                    }
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
-                    }
-                    .padding(.bottom, 10)
-                    
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("4th Pour:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $fourthPour)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fourthPour) { oldValue, newValue in
-                                        fourthPour = TextHelper.limitChars(fourthPour, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
-                        }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $fourthPourTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fourthPourTime) { oldValue, newValue in
-                                        fourthPourTime = TextHelper.limitChars(fourthPourTime, limit: 3)
-                                    }
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
-                    }
-                    .padding(.bottom, 10)
-                    
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("5th Pour:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $fifthPour)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fifthPour) { oldValue, newValue in
-                                        fifthPour = TextHelper.limitChars(fifthPour, limit: 4)
-                                    }
-                                Text("g")
-                                    .font(.mainText)
-                            }
-                        }
-                        .padding(.trailing, 40)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Time:")
-                                .font(.smallHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.bottom, 5)
-                            
-                            HStack {
-                                TextField("", text: $fifthPourTime)
-                                    .keyboardType(.numberPad)
-                                    .font(.mainText)
-                                    .padding(10)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 20)
-                                            .stroke(Color("Gray Text Box"))
-                                    )
-                                    .frame(width: 60)
-                                    .onChange(of: fifthPourTime) { oldValue, newValue in
-                                        fifthPourTime = TextHelper.limitChars(fifthPourTime, limit: 3)
-                                    }
-                                Text("s")
-                                    .font(.mainText)
-                            }
-                        }
+                }
+
+                Text("Notes:")
+                    .font(.smallHeading)
+                    .foregroundStyle(.primary)
+                    .padding(.bottom, 5)
+
+                TextField("Optional", text: $notes, axis: .vertical)
+                    .lineLimit(3...6)
+                    .textBox()
+                    .accessibilityLabel("Notes")
+                    .onChange(of: notes) { _, newValue in
+                        notes = TextHelper.limitChars(newValue, limit: 500)
                     }
                     .padding(.bottom, 20)
+
+                if let message = check.message {
+                    Text(message)
+                        .font(.featuredText)
+                        .foregroundStyle(.red)
+                        .padding(.bottom, 10)
                 }
-                
-                Button(isEditMode ? "Save" : "Add") {
-                    let newRecipe = Recipe(grinder: model.data.currentGrinder!, tool: model.data.currentTool!, amount: amount, grindLevelLow: grindLevelLow, grindLevelHigh: grindLevelHigh, extraction: extraction, bloom: bloom, bloomTime: bloomTime, firstPour: firstPour, firstPourTime: firstPourTime, secondPour: secondPour, secondPourTime: secondPourTime, thirdPour: thirdPour, thirdPourTime: thirdPourTime, fourthPour: fourthPour, fourthPourTime: fourthPourTime, fifthPour: fifthPour, fifthPourTime: fifthPourTime)
-                    
+
+                HStack {
+                    Button(isEditMode ? "Save" : "Add") {
+                        if let draft = check.draft,
+                           model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
+                            dismiss()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 20))
+                    .disabled(check.draft == nil)
+
+                    Spacer()
+
                     if isEditMode {
-                        model.editRecipe(oldRecipe: recipe, newRecipe: newRecipe, bean: model.selectedBean!.name)
+                        Button("Delete") {
+                            showDeleteConfirmation = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 20))
+                        .tint(.red)
                     }
-                    else {
-                        model.addRecipe(newRecipe, bean: model.selectedBean!.name)
-                    }
-                    display = true
-                    dismiss()
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 20))
-                .disabled(shouldDisable())
             }
             .padding(.horizontal, 30)
             .padding(.top, 30)
-            .onAppear {
-                amount = recipe.amount
-                grindLevelLow = recipe.grindLevelLow
-                grindLevelHigh = recipe.grindLevelHigh
-                if recipe.extraction != nil {
-                    extraction = recipe.extraction!
-                }
-                if recipe.bloom != nil {
-                    bloom = recipe.bloom!
-                }
-                if recipe.bloomTime != nil {
-                    bloomTime = recipe.bloomTime!
-                }
-                if recipe.firstPour != nil {
-                    firstPour = recipe.firstPour!
-                }
-                if recipe.firstPourTime != nil {
-                    firstPourTime = recipe.firstPourTime!
-                }
-                if recipe.secondPour != nil {
-                    secondPour = recipe.secondPour!
-                }
-                if recipe.secondPourTime != nil {
-                    secondPourTime = recipe.secondPourTime!
-                }
-                if recipe.thirdPour != nil {
-                    thirdPour = recipe.thirdPour!
-                }
-                if recipe.thirdPourTime != nil {
-                    thirdPourTime = recipe.thirdPourTime!
-                }
-                if recipe.fourthPour != nil {
-                    fourthPour = recipe.fourthPour!
-                }
-                if recipe.fourthPourTime != nil {
-                    fourthPourTime = recipe.fourthPourTime!
-                }
-                if recipe.fifthPour != nil {
-                    fifthPour = recipe.fifthPour!
-                }
-                if recipe.fifthPourTime != nil {
-                    fifthPourTime = recipe.fifthPourTime!
+            .padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            // Number keyboards have no return key, so add a way to close them.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
             }
         }
-        
+        .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+            Button("Delete Recipe", role: .destructive) {
+                if let recipe, model.delete(recipe) {
+                    dismiss()
+                }
+            }
+        }
+        .onAppear(perform: load)
     }
-    
-    private func shouldDisable() -> Bool {
-        if model.currentExtractionMode == "espresso" {
-            return amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || grindLevelLow.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || grindLevelHigh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || extraction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+    // MARK: - Fields
+
+    private func rowTitle(_ index: Int) -> String {
+        switch index {
+        case 0: return "Bloom:"
+        case 1: return "1st Pour:"
+        case 2: return "2nd Pour:"
+        case 3: return "3rd Pour:"
+        default: return "\(index)th Pour:"
+        }
+    }
+
+    /// `label` names the field for VoiceOver and UI tests; it defaults to the title without its colon.
+    private func numberField(_ title: String, label: String? = nil, text: Binding<String>, unit: String, limit: Int, keyboard: UIKeyboardType) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.smallHeading)
+                .foregroundStyle(.primary)
+                .padding(.bottom, 5)
+                .accessibilityHidden(true)
+
+            HStack {
+                limitedField(text, label: label ?? String(title.dropLast()), limit: limit, keyboard: keyboard)
+                Text(unit)
+                    .font(.mainText)
+            }
+        }
+    }
+
+    private func limitedField(_ text: Binding<String>, label: String, limit: Int, keyboard: UIKeyboardType) -> some View {
+        TextField("", text: text)
+            .keyboardType(keyboard)
+            .textBox()
+            .frame(width: 70)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(label)
+            .onChange(of: text.wrappedValue) { _, newValue in
+                text.wrappedValue = TextHelper.limitChars(newValue, limit: limit)
+            }
+    }
+
+    // MARK: - Loading and checking
+
+    private func load() {
+        guard let recipe else { return }
+        dose = NumberText.format(recipe.dose)
+        grindLow = recipe.grindLow
+        grindHigh = recipe.grindHigh
+        yieldGrams = recipe.yieldGrams.map(NumberText.format) ?? ""
+        shotTime = recipe.targetShotSeconds.map(String.init) ?? ""
+        temperature = recipe.waterTemperatureCelsius.map { NumberText.format(TemperatureText.displayed(fromCelsius: $0)) } ?? ""
+        notes = recipe.notes
+
+        var loaded = Array(repeating: PourRow(), count: 6)
+        let steps = recipe.sortedPours
+        if let bloom = steps.first(where: { $0.position == 0 }) {
+            loaded[0] = PourRow(grams: NumberText.format(bloom.grams), seconds: String(bloom.seconds))
+        }
+        for (offset, step) in steps.filter({ $0.position > 0 }).enumerated() {
+            let index = offset + 1
+            if index >= loaded.count { loaded.append(PourRow()) }
+            loaded[index] = PourRow(grams: NumberText.format(step.grams), seconds: String(step.seconds))
+        }
+        rows = loaded
+    }
+
+    /// Returns the recipe to save, or a message when something needs fixing.
+    /// Required fields that are simply empty disable Save without a message.
+    private func validate() -> (draft: RecipeDraft?, message: String?) {
+        guard !TextHelper.isBlank(dose) else { return (nil, nil) }
+        guard let doseValue = NumberText.double(dose), doseValue > 0 else {
+            return (nil, "Enter the beans as a number of grams.")
+        }
+        guard !TextHelper.isBlank(grindLow), !TextHelper.isBlank(grindHigh) else { return (nil, nil) }
+
+        var yieldValue: Double?
+        var shotSeconds: Int?
+        var celsius: Double?
+        var pours: [PourDraft] = []
+
+        if mode == .espresso {
+            guard !TextHelper.isBlank(yieldGrams) else { return (nil, nil) }
+            guard let value = NumberText.double(yieldGrams), value > 0 else {
+                return (nil, "Enter the extraction as a number of grams.")
+            }
+            yieldValue = value
+
+            if !TextHelper.isBlank(shotTime) {
+                guard let value = NumberText.wholeNumber(shotTime) else {
+                    return (nil, "Enter the shot time in whole seconds.")
+                }
+                shotSeconds = value
+            }
         }
         else {
-            var groupFilled = true
-            
-            if !bloom.isEmpty {
-                if bloomTime.isEmpty {
-                    groupFilled = false
+            if !TextHelper.isBlank(temperature) {
+                guard let shown = NumberText.double(temperature) else {
+                    return (nil, "Enter the water temperature as a number.")
                 }
-            }
-            if !firstPour.isEmpty {
-                if firstPourTime.isEmpty {
-                    groupFilled = false
+                let value = TemperatureText.celsius(fromDisplayed: shown)
+                guard (0...110).contains(value) else {
+                    return (nil, "The water temperature looks too high.")
                 }
+                celsius = value
             }
-            if !secondPour.isEmpty {
-                if secondPourTime.isEmpty {
-                    groupFilled = false
+
+            var nextPosition = 1
+            for (index, row) in rows.enumerated() {
+                let hasGrams = !TextHelper.isBlank(row.grams)
+                let hasSeconds = !TextHelper.isBlank(row.seconds)
+                if !hasGrams && !hasSeconds { continue }
+                guard hasGrams && hasSeconds else {
+                    return (nil, "Enter both grams and time for each pour.")
                 }
-            }
-            if !thirdPour.isEmpty {
-                if thirdPourTime.isEmpty {
-                    groupFilled = false
+                guard let grams = NumberText.double(row.grams) else {
+                    return (nil, "Enter each pour as a number of grams.")
                 }
-            }
-            if !fourthPour.isEmpty {
-                if fourthPourTime.isEmpty {
-                    groupFilled = false
+                guard let seconds = NumberText.wholeNumber(row.seconds) else {
+                    return (nil, "Enter each time in whole seconds.")
                 }
-            }
-            if !fifthPour.isEmpty {
-                if fifthPourTime.isEmpty {
-                    groupFilled = false
+                // Bloom keeps position 0; pours are numbered without gaps.
+                let position: Int
+                if index == 0 {
+                    position = 0
+                } else {
+                    position = nextPosition
+                    nextPosition += 1
                 }
+                pours.append(PourDraft(position: position, grams: grams, seconds: seconds))
             }
-            
-            return amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || grindLevelLow.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || grindLevelHigh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !groupFilled
         }
+
+        let draft = RecipeDraft(
+            dose: doseValue,
+            grindLow: CoffeeModel.cleanName(grindLow),
+            grindHigh: CoffeeModel.cleanName(grindHigh),
+            yieldGrams: yieldValue,
+            targetShotSeconds: shotSeconds,
+            waterTemperatureCelsius: celsius,
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+            pours: pours
+        )
+        return (draft, nil)
     }
 }

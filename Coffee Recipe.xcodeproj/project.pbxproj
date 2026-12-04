@@ -6,19 +6,43 @@
 	objectVersion = 77;
 	objects = {
 
-/* Begin PBXBuildFile section */
-		1B80A5102E55003900EA9063 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 1B80A50F2E55003900EA9063 /* FirebaseAuth */; };
-		1B80A5122E55003900EA9063 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 1B80A5112E55003900EA9063 /* FirebaseFirestore */; };
-/* End PBXBuildFile section */
+/* Begin PBXContainerItemProxy section */
+		1BC0FFEE0000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1B80A4A82E54076400EA9063 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1B80A4AF2E54076400EA9063;
+			remoteInfo = "Coffee Recipe";
+		};
+		1BC0FFEE0000000000000101 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1B80A4A82E54076400EA9063 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1B80A4AF2E54076400EA9063;
+			remoteInfo = "Coffee Recipe";
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		1B80A4B02E54076400EA9063 /* Coffee Recipe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Coffee Recipe.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BC0FFEE0000000000000002 /* Coffee RecipeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Coffee RecipeTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1BC0FFEE0000000000000102 /* Coffee RecipeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Coffee RecipeUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		1B80A4B22E54076400EA9063 /* Coffee Recipe */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "Coffee Recipe";
+			sourceTree = "<group>";
+		};
+		1BC0FFEE0000000000000003 /* Coffee RecipeTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Coffee RecipeTests";
+			sourceTree = "<group>";
+		};
+		1BC0FFEE0000000000000103 /* Coffee RecipeUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Coffee RecipeUITests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -28,8 +52,20 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1B80A5102E55003900EA9063 /* FirebaseAuth in Frameworks */,
-				1B80A5122E55003900EA9063 /* FirebaseFirestore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1BC0FFEE0000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1BC0FFEE0000000000000104 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -40,6 +76,8 @@
 			isa = PBXGroup;
 			children = (
 				1B80A4B22E54076400EA9063 /* Coffee Recipe */,
+				1BC0FFEE0000000000000003 /* Coffee RecipeTests */,
+				1BC0FFEE0000000000000103 /* Coffee RecipeUITests */,
 				1B80A4B12E54076400EA9063 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +86,8 @@
 			isa = PBXGroup;
 			children = (
 				1B80A4B02E54076400EA9063 /* Coffee Recipe.app */,
+				1BC0FFEE0000000000000102 /* Coffee RecipeUITests.xctest */,
+				1BC0FFEE0000000000000002 /* Coffee RecipeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -59,7 +99,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1B80A4BB2E54076500EA9063 /* Build configuration list for PBXNativeTarget "Coffee Recipe" */;
 			buildPhases = (
-				1B657F2C2E7247CA0067454E /* ShellScript */,
 				1B80A4AC2E54076400EA9063 /* Sources */,
 				1B80A4AD2E54076400EA9063 /* Frameworks */,
 				1B80A4AE2E54076400EA9063 /* Resources */,
@@ -73,12 +112,56 @@
 			);
 			name = "Coffee Recipe";
 			packageProductDependencies = (
-				1B80A50F2E55003900EA9063 /* FirebaseAuth */,
-				1B80A5112E55003900EA9063 /* FirebaseFirestore */,
 			);
 			productName = "Coffee Recipe";
 			productReference = 1B80A4B02E54076400EA9063 /* Coffee Recipe.app */;
 			productType = "com.apple.product-type.application";
+		};
+		1BC0FFEE0000000000000005 /* Coffee RecipeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1BC0FFEE000000000000000B /* Build configuration list for PBXNativeTarget "Coffee RecipeTests" */;
+			buildPhases = (
+				1BC0FFEE0000000000000007 /* Sources */,
+				1BC0FFEE0000000000000004 /* Frameworks */,
+				1BC0FFEE0000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1BC0FFEE0000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1BC0FFEE0000000000000003 /* Coffee RecipeTests */,
+			);
+			name = "Coffee RecipeTests";
+			packageProductDependencies = (
+			);
+			productName = "Coffee RecipeTests";
+			productReference = 1BC0FFEE0000000000000002 /* Coffee RecipeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		1BC0FFEE0000000000000105 /* Coffee RecipeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1BC0FFEE000000000000010B /* Build configuration list for PBXNativeTarget "Coffee RecipeUITests" */;
+			buildPhases = (
+				1BC0FFEE0000000000000107 /* Sources */,
+				1BC0FFEE0000000000000104 /* Frameworks */,
+				1BC0FFEE0000000000000106 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1BC0FFEE0000000000000108 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1BC0FFEE0000000000000103 /* Coffee RecipeUITests */,
+			);
+			name = "Coffee RecipeUITests";
+			packageProductDependencies = (
+			);
+			productName = "Coffee RecipeUITests";
+			productReference = 1BC0FFEE0000000000000102 /* Coffee RecipeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -93,6 +176,14 @@
 					1B80A4AF2E54076400EA9063 = {
 						CreatedOnToolsVersion = 16.4;
 					};
+					1BC0FFEE0000000000000105 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 1B80A4AF2E54076400EA9063;
+					};
+					1BC0FFEE0000000000000005 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 1B80A4AF2E54076400EA9063;
+					};
 				};
 			};
 			buildConfigurationList = 1B80A4AB2E54076400EA9063 /* Build configuration list for PBXProject "Coffee Recipe" */;
@@ -104,15 +195,14 @@
 			);
 			mainGroup = 1B80A4A72E54076400EA9063;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				1B80A50E2E55003900EA9063 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1B80A4B12E54076400EA9063 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				1B80A4AF2E54076400EA9063 /* Coffee Recipe */,
+				1BC0FFEE0000000000000005 /* Coffee RecipeTests */,
+				1BC0FFEE0000000000000105 /* Coffee RecipeUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -125,27 +215,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-/* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		1B657F2C2E7247CA0067454E /* ShellScript */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 12;
+		1BC0FFEE0000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
 			files = (
 			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			outputFileListPaths = (
-			);
-			outputPaths = (
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1BC0FFEE0000000000000106 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\n# Only run for Release builds\nif [ \"${CONFIGURATION}\" != \"Release\" ]; then\n  exit 0\nfi\n\n# Path to Crashlytics upload-symbols (SPM)\nUPLOAD_SYMBOLS=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\n\n# Path to GoogleService-Info.plist\nGSP=\"${SRCROOT}/Coffee Recipe/GoogleService-Info.plist\"\n\n# Check that the plist exists\nif [ ! -f \"$GSP\" ]; then\n  echo \"error: GoogleService-Info.plist not found at $GSP\"\n  exit 1\nfi\n\n# Find the latest xcarchive in the Archives folder\nARCHIVE_DIR=\"${HOME}/Library/Developer/Xcode/Archives\"\nLATEST_ARCHIVE=$(ls -td \"$ARCHIVE_DIR\"/*/*.xcarchive | head -n 1)\n\nif [ -z \"$LATEST_ARCHIVE\" ]; then\n  echo \"error: No xcarchive found in $ARCHIVE_DIR\"\n  exit 1\nfi\n\n# Get the dSYMs folder\nDSYM_DIR=\"$LATEST_ARCHIVE/dSYMs\"\n\nif [ ! -d \"$DSYM_DIR\" ]; then\n  echo \"error: No dSYMs folder found in $LATEST_ARCHIVE\"\n  exit 1\nfi\n\n# Run upload-symbols\nfind \"$DSYM_DIR\" -maxdepth 1 -type d -name \"*.app.dSYM\" -exec \"$UPLOAD_SYMBOLS\" -gsp \"$GSP\" -p ios \"{}\" \\;\n\necho \"✅ Crashlytics dSYMs uploaded from $DSYM_DIR\"\n";
 		};
-/* End PBXShellScriptBuildPhase section */
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		1B80A4AC2E54076400EA9063 /* Sources */ = {
@@ -155,7 +239,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1BC0FFEE0000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1BC0FFEE0000000000000107 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1BC0FFEE0000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1B80A4AF2E54076400EA9063 /* Coffee Recipe */;
+			targetProxy = 1BC0FFEE0000000000000001 /* PBXContainerItemProxy */;
+		};
+		1BC0FFEE0000000000000108 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1B80A4AF2E54076400EA9063 /* Coffee Recipe */;
+			targetProxy = 1BC0FFEE0000000000000101 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1B80A4B92E54076500EA9063 /* Debug */ = {
@@ -211,12 +322,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				OTHER_LDFLAGS = "-ObjC";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -270,11 +380,10 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				OTHER_LDFLAGS = "-ObjC";
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
@@ -286,11 +395,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Coffee Recipe.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BVEAGR68T2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Coffee-Recipe-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Coffee Recipe";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -315,11 +426,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Coffee Recipe.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BVEAGR68T2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Coffee-Recipe-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Coffee Recipe";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -336,6 +449,80 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		1BC0FFEE0000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BVEAGR68T2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.johkeonsang.Coffee-RecipeTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Coffee Recipe.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Coffee Recipe";
+			};
+			name = Debug;
+		};
+		1BC0FFEE000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BVEAGR68T2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.johkeonsang.Coffee-RecipeTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Coffee Recipe.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Coffee Recipe";
+			};
+			name = Release;
+		};
+		1BC0FFEE0000000000000109 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BVEAGR68T2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.johkeonsang.Coffee-RecipeUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Coffee Recipe";
+			};
+			name = Debug;
+		};
+		1BC0FFEE000000000000010A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BVEAGR68T2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.johkeonsang.Coffee-RecipeUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Coffee Recipe";
 			};
 			name = Release;
 		};
@@ -360,31 +547,26 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		1BC0FFEE000000000000000B /* Build configuration list for PBXNativeTarget "Coffee RecipeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BC0FFEE0000000000000009 /* Debug */,
+				1BC0FFEE000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1BC0FFEE000000000000010B /* Build configuration list for PBXNativeTarget "Coffee RecipeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BC0FFEE0000000000000109 /* Debug */,
+				1BC0FFEE000000000000010A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		1B80A50E2E55003900EA9063 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 12.1.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		1B80A50F2E55003900EA9063 /* FirebaseAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 1B80A50E2E55003900EA9063 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		1B80A5112E55003900EA9063 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 1B80A50E2E55003900EA9063 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1B80A4A82E54076400EA9063 /* Project object */;
 }

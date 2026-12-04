@@ -2,19 +2,29 @@
 //  Roastery.swift
 //  Coffee Recipe
 //
-//  Created by Keonsang Joh on 8/20/25.
-//
 
 import Foundation
+import SwiftData
 
-struct Roastery: Codable, Identifiable, Equatable {
-    
-    let id = UUID()
-    let name: String
-    var beans = [Bean]()
-    
-    enum CodingKeys: String, CodingKey {
-            case name
-            case beans
+@Model
+final class Roastery: NamedModel {
+    var uuid: UUID = UUID()
+    var createdAt: Date = Date()
+    var name: String = ""
+    var modeRaw: String = BrewMode.espresso.rawValue
+
+    /// Deleting a roastery deletes its beans, and with them their recipes.
+    @Relationship(deleteRule: .cascade, inverse: \Bean.roastery)
+    var beans: [Bean]? = []
+
+    init(uuid: UUID = UUID(), name: String, mode: BrewMode, createdAt: Date = Date()) {
+        self.uuid = uuid
+        self.name = name
+        self.modeRaw = mode.rawValue
+        self.createdAt = createdAt
+    }
+
+    var sortedBeans: [Bean] {
+        (beans ?? []).sorted { $0.name < $1.name }
     }
 }

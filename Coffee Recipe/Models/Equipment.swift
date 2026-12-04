@@ -1,0 +1,58 @@
+//
+//  Equipment.swift
+//  Coffee Recipe
+//
+
+import Foundation
+import SwiftData
+
+/// A model with a stable id and a user-visible name, such as a grinder, tool, or roastery.
+protocol NamedModel: PersistentModel {
+    var uuid: UUID { get }
+    var createdAt: Date { get }
+    var name: String { get set }
+    var modeRaw: String { get }
+}
+
+extension NamedModel {
+    var mode: BrewMode { BrewMode(rawValue: modeRaw) ?? .espresso }
+}
+
+// iCloud sync rules: every stored property has a default value, every link is
+// optional and has an inverse, and there are no unique constraints.
+
+@Model
+final class Grinder: NamedModel {
+    var uuid: UUID = UUID()
+    var createdAt: Date = Date()
+    var name: String = ""
+    var modeRaw: String = BrewMode.espresso.rawValue
+
+    @Relationship(deleteRule: .nullify, inverse: \Recipe.grinder)
+    var recipes: [Recipe]? = []
+
+    init(uuid: UUID = UUID(), name: String, mode: BrewMode, createdAt: Date = Date()) {
+        self.uuid = uuid
+        self.name = name
+        self.modeRaw = mode.rawValue
+        self.createdAt = createdAt
+    }
+}
+
+@Model
+final class Tool: NamedModel {
+    var uuid: UUID = UUID()
+    var createdAt: Date = Date()
+    var name: String = ""
+    var modeRaw: String = BrewMode.espresso.rawValue
+
+    @Relationship(deleteRule: .nullify, inverse: \Recipe.tool)
+    var recipes: [Recipe]? = []
+
+    init(uuid: UUID = UUID(), name: String, mode: BrewMode, createdAt: Date = Date()) {
+        self.uuid = uuid
+        self.name = name
+        self.modeRaw = mode.rawValue
+        self.createdAt = createdAt
+    }
+}

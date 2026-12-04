@@ -6,211 +6,89 @@
 //
 
 import SwiftUI
+import SwiftData
+import UIKit
 
 struct RecipeView: View {
-    
+
     @Environment(CoffeeModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
-    
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    
-    @State var display = false
-    @State private var newRecipe: Recipe?
-    @State private var showCancel = false
-    @State private var showFinished = false
-    @State private var showBloom = false
-    @State private var showFirst = false
-    @State private var showSecond = false
-    @State private var showThird = false
-    @State private var showFourth = false
-    @State private var showFifth = false
-    @State private var startBloomTimer = false
-    @State private var startFirstTimer = false
-    @State private var startSecondTimer = false
-    @State private var startThirdTimer = false
-    @State private var startFourthTimer = false
-    @State private var startFifthTimer = false
-    @State private var bloomTag = 0
-    @State private var firstTag = 0
-    @State private var secondTag = 0
-    @State private var thirdTag = 0
-    @State private var fourthTag = 0
-    @State private var fifthTag = 0
-    
+
+    let bean: Bean
+    let mode: BrewMode
+
+    @Query private var grinders: [Grinder]
+    @Query private var tools: [Tool]
+
+    @State private var editor: EditTarget<Recipe>?
+    @State private var phase: TimerPhase = .idle
+    /// Seconds left in the running step.
+    @State private var remaining = 0
+
+    enum TimerPhase: Equatable {
+        case idle
+        /// Waiting for a tap to start this step.
+        case prompt(Int)
+        case running(Int, end: Date)
+        case finished
+    }
+
+    init(bean: Bean, mode: BrewMode) {
+        self.bean = bean
+        self.mode = mode
+        let raw = mode.rawValue
+        _grinders = Query(filter: #Predicate<Grinder> { $0.modeRaw == raw }, sort: \Grinder.name)
+        _tools = Query(filter: #Predicate<Tool> { $0.modeRaw == raw }, sort: \Tool.name)
+    }
+
+    private var grinder: Grinder? { model.current(.grinder, in: grinders) }
+    private var tool: Tool? { model.current(.tool, in: tools) }
+    private var recipe: Recipe? { bean.recipe(grinder: grinder, tool: tool) }
+    private var steps: [PourStep] { mode == .drip ? (recipe?.sortedPours ?? []) : [] }
+
     var body: some View {
         ZStack {
             VStack {
-                HStack {
-                    Button {
-                        dismiss()
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .frame(width: 44)
-                                .foregroundStyle(Color("Gray Sheet Button"))
-                            
-                            Image("Xmark")
-                        }
-                    }
-                    
-                    Spacer()
-                    
-                    Text(model.selectedBean?.name ?? "Coffee")
-                        .foregroundStyle(colorScheme == .dark ? .white : .black)
-                        .font(.system(size: 17, weight: .semibold))
-                        .padding(.trailing, 44)
-                    
-                    Spacer()
-                }
-                .padding(16)
-                .padding(.bottom, 20)
-                
-                VStack (alignment: .leading, spacing: 0){
+                SheetHeader(title: bean.name)
+
+                VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        VStack (alignment: .leading, spacing: 0){
+                        VStack(alignment: .leading, spacing: 0) {
                             HStack {
                                 Image("Powder-icon")
                                     .padding(.trailing, 5)
-                                Text(model.data.currentGrinder ?? "Grinder")
+                                Text(grinder?.name ?? "Grinder")
                                     .font(.smallHeading)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                             }
                             .padding(.bottom, 14)
-                            
+
                             HStack {
                                 Image("Waterdrop-icon")
                                     .padding(.leading, 3)
                                     .padding(.trailing, 7)
-                                Text(model.data.currentTool ?? "Tool")
+                                Text(tool?.name ?? "Tool")
                                     .font(.smallHeading)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                             }
                         }
-                        
+
                         Spacer()
-                        
-                        if display {
+
+                        if let recipe {
                             Button("Edit") {
-                                newRecipe = model.displayRecipe
+                                editor = EditTarget(item: recipe)
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.roundedRectangle(radius: 20))
-                            .disabled(showCancel)
+                            .disabled(phase != .idle)
                         }
                     }
                     .padding(.bottom, 25)
-                    
-                    if display {
-                        ScrollView(showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Text("Beans")
-                                            .font(.bigHeading)
-                                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                            .padding(.bottom, 10)
-                                        
-                                        Text("\(model.displayRecipe?.amount ?? "N/A")g")
-                                            .font(.infoText)
-                                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    if model.currentExtractionMode == "drip" {
-                                        Button("Start") {
-                                            if model.displayRecipe?.bloom != nil {
-                                                if model.displayRecipe?.bloom != "" {
-                                                    showBloom = true
-                                                    showCancel = true
-                                                }
-                                            }
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                        .buttonBorderShape(.roundedRectangle(radius: 20))
-                                        .tint(.green)
-                                        .disabled(showCancel)
-                                    }
-                                }
-                                .padding(.bottom, 35)
-                                
-                                HStack {
-                                    Text("Grind Level")
-                                        .font(.bigHeading)
-                                        .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                        .padding(.bottom, 10)
-                                    
-                                    Spacer()
-                                    
-                                    if model.currentExtractionMode == "drip" && self.showCancel {
-                                        Button("Cancel") {
-                                            reset()
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                        .buttonBorderShape(.roundedRectangle(radius: 20))
-                                        .tint(.red)
-                                    }
-                                }
-                                
-                                Text("\(model.displayRecipe?.grindLevelLow ?? "N/A") - \(model.displayRecipe?.grindLevelHigh ?? "N/A")")
-                                    .font(.infoText)
-                                    .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                    .padding(.bottom, 35)
-                                
-                                if model.displayRecipe?.extraction != nil {
-                                    if model.displayRecipe!.extraction != "" {
-                                        Text("Extraction")
-                                            .font(.bigHeading)
-                                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                            .padding(.bottom, 10)
-                                        
-                                        Text("\(model.displayRecipe!.extraction!)g")
-                                            .font(.infoText)
-                                            .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                            .padding(.bottom, 35)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.bloom != nil {
-                                    if model.displayRecipe!.bloom != "" {
-                                        DripRecipeDetail(name: "b", tag: bloomTag)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.firstPour != nil {
-                                    if model.displayRecipe!.firstPour != "" {
-                                        DripRecipeDetail(name: "f", tag: firstTag)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.secondPour != nil {
-                                    if model.displayRecipe!.secondPour != "" {
-                                        DripRecipeDetail(name: "s", tag: secondTag)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.thirdPour != nil {
-                                    if model.displayRecipe!.thirdPour != "" {
-                                        DripRecipeDetail(name: "t", tag: thirdTag)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.fourthPour != nil {
-                                    if model.displayRecipe!.fourthPour != "" {
-                                        DripRecipeDetail(name: "o", tag: fourthTag)
-                                    }
-                                }
-                                
-                                if model.displayRecipe?.fifthPour != nil {
-                                    if model.displayRecipe!.fifthPour != "" {
-                                        DripRecipeDetail(name: "i", tag: fifthTag)
-                                    }
-                                }
-                            }
-                        }
+
+                    if let recipe {
+                        recipeDetails(recipe)
                     }
                     else {
                         // No matching recipe
@@ -219,11 +97,12 @@ struct RecipeView: View {
                             HStack {
                                 Spacer()
                                 Button("Tap to add recipe") {
-                                    newRecipe = Recipe(grinder: "", tool: "", amount: "", grindLevelLow: "", grindLevelHigh: "")
+                                    editor = EditTarget(item: nil)
                                 }
                                 .buttonStyle(.bordered)
                                 .buttonBorderShape(.roundedRectangle(radius: 20))
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                                .foregroundStyle(.primary)
+                                .disabled(grinder == nil || tool == nil)
                                 Spacer()
                             }
                             Spacer()
@@ -232,270 +111,216 @@ struct RecipeView: View {
                 }
                 .padding(.horizontal, 30)
             }
-            
-            if self.showBloom {
-                Button {
-                    showBloom = false
-                    startBloomTimer = true
-                    bloomTag = 1
-                } label: {
-                    TimerButtonView(mode: "bloom", amount: model.displayRecipe?.bloom ?? "N/A", time: model.displayRecipe?.bloomTime ?? "0")
-                }
 
+            timerOverlay
+        }
+        .sheet(item: $editor) { target in
+            if let grinder, let tool {
+                EditRecipeView(bean: bean, mode: mode, grinder: grinder, tool: tool, recipe: target.item)
+                    .presentationDetents(mode == .espresso ? [.fraction(0.75), .large] : [.large])
+                    .saveErrorAlert()
             }
-            
-            if self.showFirst {
-                Button {
-                    showFirst = false
-                    startFirstTimer = true
-                    firstTag = 1
-                } label: {
-                    TimerButtonView(mode: "first pour", amount: model.displayRecipe?.firstPour ?? "N/A", time: model.displayRecipe?.firstPourTime ?? "0")
+        }
+        .task(id: phase) {
+            guard case .running(let index, let end) = phase else { return }
+            while !Task.isCancelled {
+                let left = Int(ceil(end.timeIntervalSinceNow))
+                if left <= 0 {
+                    finishStep(index)
+                    return
                 }
+                remaining = left
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        .onChange(of: phase) { _, newPhase in
+            // Keep the screen awake only while brewing.
+            UIApplication.shared.isIdleTimerDisabled = newPhase != .idle
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        #if DEBUG
+        .onAppear {
+            SpeedLog.end("Open a bean's recipe")
+        }
+        #endif
+    }
 
-            }
-            if self.showSecond {
-                Button {
-                    showSecond = false
-                    startSecondTimer = true
-                    secondTag = 1
-                } label: {
-                    TimerButtonView(mode: "second pour", amount: model.displayRecipe?.secondPour ?? "N/A", time: model.displayRecipe?.secondPourTime ?? "0")
-                }
+    // MARK: - Recipe details
 
-            }
-            if self.showThird {
-                Button {
-                    showThird = false
-                    startThirdTimer = true
-                    thirdTag = 1
-                } label: {
-                    TimerButtonView(mode: "third pour", amount: model.displayRecipe?.thirdPour ?? "N/A", time: model.displayRecipe?.thirdPourTime ?? "0")
-                }
+    @ViewBuilder
+    private func recipeDetails(_ recipe: Recipe) -> some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    infoBlock("Beans", "\(NumberText.format(recipe.dose))g", bottomPadding: 0)
 
-            }
-            if self.showFourth {
-                Button {
-                    showFourth = false
-                    startFourthTimer = true
-                    fourthTag = 1
-                } label: {
-                    TimerButtonView(mode: "fourth pour", amount: model.displayRecipe?.fourthPour ?? "N/A", time: model.displayRecipe?.fourthPourTime ?? "0")
-                }
-            }
-            if self.showFifth {
-                Button {
-                    showFifth = false
-                    startFifthTimer = true
-                    fifthTag = 1
-                } label: {
-                    TimerButtonView(mode: "fifth pour", amount: model.displayRecipe?.fifthPour ?? "N/A", time: model.displayRecipe?.fifthPourTime ?? "0")
-                }
-            }
-            
-            if self.showFinished {
-                Button {
-                    reset()
-                    showFinished = false
-                } label: {
-                    HStack {
-                        Spacer()
-                        VStack(alignment: .center) {
-                            Spacer()
-                            
-                            Text("Your Coffee is done! Enjoy!")
-                                .font(.screenHeading)
-                                .foregroundStyle(colorScheme == .dark ? .white : .black)
-                                .padding(.horizontal, 20)
-                                .padding(.bottom, 20)
-                                                 
-                            Spacer()
+                    Spacer()
+
+                    if mode == .drip && !steps.isEmpty {
+                        Button("Start") {
+                            phase = .prompt(0)
                         }
-                        Spacer()
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 20))
+                        .tint(.green)
+                        .disabled(phase != .idle)
                     }
-                    .background(
-                        Color.black
-                            .opacity(0.65)
-                            .edgesIgnoringSafeArea(.all)
+                }
+                .padding(.bottom, 35)
+
+                HStack {
+                    Text("Grind Level")
+                        .font(.bigHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 10)
+
+                    Spacer()
+
+                    if phase != .idle {
+                        Button("Cancel") {
+                            phase = .idle
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 20))
+                        .tint(.red)
+                    }
+                }
+
+                Text("\(recipe.grindLow) - \(recipe.grindHigh)")
+                    .font(.infoText)
+                    .foregroundStyle(.primary)
+                    .padding(.bottom, 35)
+
+                if mode == .espresso {
+                    if let yieldGrams = recipe.yieldGrams {
+                        infoBlock("Extraction", "\(NumberText.format(yieldGrams))g")
+                    }
+                    if let seconds = recipe.targetShotSeconds {
+                        infoBlock("Shot Time", "\(seconds)s")
+                    }
+                } else if let celsius = recipe.waterTemperatureCelsius {
+                    infoBlock("Water", TemperatureText.format(celsius: celsius))
+                }
+
+                if let ratio = recipe.ratio(for: mode) {
+                    infoBlock("Ratio", NumberText.ratio(ratio))
+                }
+
+                ForEach(Array(steps.enumerated()), id: \.element.uuid) { index, step in
+                    DripRecipeDetail(
+                        title: step.title,
+                        grams: step.grams,
+                        total: steps.prefix(index + 1).reduce(0) { $0 + $1.grams },
+                        seconds: secondsShown(for: index, step: step),
+                        state: state(for: index)
                     )
                 }
-            }
-        }
-        .onAppear {
-            display = recipeExists()
-        }
-        .sheet(item: $newRecipe) { recipe in
-            let isEdit = recipe.grinder.trimmingCharacters(in: .whitespacesAndNewlines) != "" && recipe.tool.trimmingCharacters(in: .whitespacesAndNewlines) != ""
-            
-            EditRecipeView(recipe: recipe, isEditMode: isEdit, display: $display)
-                .presentationDetents([model.currentExtractionMode == "espresso" ? .fraction(0.5) : .fraction(1)])
-        }
-        .onReceive(timer) { time in
-            if model.displayRecipe != nil {
-                if self.startBloomTimer {
-                    var bloomTime = Int(model.displayRecipe!.bloomTime ?? "0")!
-                    if bloomTime > 0 {
-                        bloomTime -= 1
-                        model.displayRecipe!.bloomTime = String(bloomTime)
-                    }
-                    else {
-                        self.startBloomTimer = false
-                        bloomTag = 2
-                        if model.displayRecipe!.firstPour != nil {
-                            if model.displayRecipe!.firstPour != "" {
-                                self.showFirst = true
-                            }
-                            else {
-                                showFinished = true
-                            }
-                        }
-                        else {
-                            showFinished = true
-                        }
-                    }
-                }
-                if self.startFirstTimer {
-                    var firstTime = Int(model.displayRecipe!.firstPourTime ?? "0")!
-                    if firstTime > 0 {
-                        firstTime -= 1
-                        model.displayRecipe!.firstPourTime = String(firstTime)
-                    }
-                    else {
-                        self.startFirstTimer = false
-                        firstTag = 2
-                        if model.displayRecipe!.secondPour != nil {
-                            if model.displayRecipe!.secondPour != "" {
-                                self.showSecond = true
-                            }
-                            else {
-                                showFinished = true
-                            }
-                        }
-                        else {
-                            showFinished = true
-                        }
-                    }
-                }
-                if self.startSecondTimer {
-                    var secondTime = Int(model.displayRecipe!.secondPourTime ?? "0")!
-                    if secondTime > 0 {
-                        secondTime -= 1
-                        model.displayRecipe!.secondPourTime = String(secondTime)
-                    }
-                    else {
-                        self.startSecondTimer = false
-                        secondTag = 2
-                        if model.displayRecipe!.thirdPour != nil {
-                            if model.displayRecipe!.thirdPour != "" {
-                                self.showThird = true
-                            }
-                            else {
-                                showFinished = true
-                            }
-                        }
-                        else {
-                            showFinished = true
-                        }
-                    }
-                }
-                if self.startThirdTimer {
-                    var thirdTime = Int(model.displayRecipe!.thirdPourTime ?? "0")!
-                    if thirdTime > 0 {
-                        thirdTime -= 1
-                        model.displayRecipe!.thirdPourTime = String(thirdTime)
-                    }
-                    else {
-                        self.startThirdTimer = false
-                        thirdTag = 2
-                        if model.displayRecipe!.fourthPour != nil {
-                            if model.displayRecipe!.fourthPour != "" {
-                                self.showFourth = true
-                            }
-                            else {
-                                showFinished = true
-                            }
-                        }
-                        else {
-                            showFinished = true
-                        }
-                    }
-                }
-                if self.startFourthTimer {
-                    var fourthTime = Int(model.displayRecipe!.fourthPourTime ?? "0")!
-                    if fourthTime > 0 {
-                        fourthTime -= 1
-                        model.displayRecipe!.fourthPourTime = String(fourthTime)
-                    }
-                    else {
-                        self.startFourthTimer = false
-                        fourthTag = 2
-                        if model.displayRecipe!.fifthPour != nil {
-                            if model.displayRecipe!.fifthPour != "" {
-                                self.showFifth = true
-                            }
-                            else {
-                                showFinished = true
-                            }
-                        }
-                        else {
-                            showFinished = true
-                        }
-                    }
-                }
-                if self.startFifthTimer {
-                    var fifthTime = Int(model.displayRecipe!.fifthPourTime ?? "0")!
-                    if fifthTime > 0 {
-                        fifthTime -= 1
-                        model.displayRecipe!.fifthPourTime = String(fifthTime)
-                    }
-                    else {
-                        self.startFifthTimer = false
-                        fifthTag = 2
-                        showFinished = true
-                    }
-                }
-            }
-        }
-    }
-    
-    func recipeExists() -> Bool {
-        if model.selectedBean!.recipes.isEmpty {
-            return false
-        }
-        
-        for recipe in model.selectedBean!.recipes {
-            if recipe.grinder == model.data.currentGrinder && recipe.tool == model.data.currentTool {
-                model.displayRecipe = recipe
-                return true
-            }
-        }
-        return false
-    }
-    
-    func reset() {
-        display = recipeExists()
-        showBloom = false
-        showFirst = false
-        showSecond = false
-        showThird = false
-        showFourth = false
-        showFifth = false
-        startBloomTimer = false
-        startFirstTimer = false
-        startSecondTimer = false
-        startThirdTimer = false
-        startFourthTimer = false
-        startFifthTimer = false
-        bloomTag = 0
-        firstTag = 0
-        secondTag = 0
-        thirdTag = 0
-        fourthTag = 0
-        fifthTag = 0
-        showCancel = false
-    }
-}
 
-#Preview {
-    RecipeView()
+                if !recipe.notes.isEmpty {
+                    Text("Notes")
+                        .font(.bigHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 10)
+
+                    Text(recipe.notes)
+                        .font(.mainText)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 35)
+                }
+            }
+        }
+    }
+
+    private func infoBlock(_ title: String, _ value: String, bottomPadding: CGFloat = 35) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.bigHeading)
+                .foregroundStyle(.primary)
+                .padding(.bottom, 10)
+
+            Text(value)
+                .font(.infoText)
+                .foregroundStyle(.primary)
+        }
+        .padding(.bottom, bottomPadding)
+    }
+
+    // MARK: - Timer
+
+    @ViewBuilder
+    private var timerOverlay: some View {
+        switch phase {
+        case .prompt(let index) where steps.indices.contains(index):
+            let step = steps[index]
+            Button {
+                startStep(index)
+            } label: {
+                TimerButtonView(mode: step.promptName, amount: NumberText.format(step.grams), time: "\(step.seconds)")
+            }
+
+        case .finished:
+            Button {
+                phase = .idle
+            } label: {
+                HStack {
+                    Spacer()
+                    VStack(alignment: .center) {
+                        Spacer()
+                        Text("Your Coffee is done! Enjoy!")
+                            .font(.screenHeading)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 20)
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .background(
+                    Color.black
+                        .opacity(0.65)
+                        .ignoresSafeArea()
+                )
+            }
+
+        default:
+            EmptyView()
+        }
+    }
+
+    /// 0 = not started, 1 = running, 2 = done.
+    private func state(for index: Int) -> Int {
+        switch phase {
+        case .idle:
+            return 0
+        case .prompt(let current):
+            return index < current ? 2 : 0
+        case .running(let current, _):
+            return index < current ? 2 : (index == current ? 1 : 0)
+        case .finished:
+            return 2
+        }
+    }
+
+    private func secondsShown(for index: Int, step: PourStep) -> Int {
+        if case .running(let current, _) = phase, current == index {
+            return remaining
+        }
+        return step.seconds
+    }
+
+    private func startStep(_ index: Int) {
+        guard steps.indices.contains(index) else { return }
+        BrewFeedback.stepStarted()
+        let seconds = steps[index].seconds
+        remaining = seconds
+        phase = .running(index, end: Date().addingTimeInterval(TimeInterval(seconds)))
+    }
+
+    private func finishStep(_ index: Int) {
+        BrewFeedback.stepEnded()
+        let next = index + 1
+        phase = steps.indices.contains(next) ? .prompt(next) : .finished
+    }
 }

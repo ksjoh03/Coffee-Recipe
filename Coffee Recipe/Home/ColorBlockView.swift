@@ -25,6 +25,10 @@ struct ColorBlockView: View {
         .onTapGesture {
             colorName = color
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(color)
+        .accessibilityAddTraits(colorName == color ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("color-\(color)")
     }
 }
 
