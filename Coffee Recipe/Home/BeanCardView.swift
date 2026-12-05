@@ -41,7 +41,8 @@ struct BeanCardView: View {
                     if let roastAge {
                         Text(roastAge)
                             .font(.regularText)
-                            .foregroundStyle(Color.hintGray)
+                            // The dark card is mid-gray, so the hint gray would nearly vanish on it.
+                            .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.9) : Color.hintGray)
                     }
                 }
                 .frame(width: size/1.7)
