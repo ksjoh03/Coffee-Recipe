@@ -39,10 +39,8 @@ final class TestStore {
     func addSampleData() throws -> (bean: Bean, grinder: Grinder, tool: Tool) {
         model.currentMode = .drip
         #expect(model.addFirstEquipment(grinder: "C40", tool: "V60"))
-        #expect(model.addRoastery(named: "Onyx"))
-        let dripRoastery = try #require(try all(Roastery.self).first)
-        #expect(model.addBean(name: "Geometry", colorName: "Grape", roastDate: Date(timeIntervalSince1970: 1_700_000_000), to: dripRoastery))
-        let dripBean = try #require(dripRoastery.beans?.first)
+        #expect(model.addBean(name: "Geometry", colorName: "Grape", roastDate: Date(timeIntervalSince1970: 1_700_000_000), roasteryName: "Onyx"))
+        let dripBean = try #require(try all(Bean.self).first { $0.name == "Geometry" })
         let dripGrinder = try #require(try all(Grinder.self).first)
         let dripTool = try #require(try all(Tool.self).first)
         let dripDraft = RecipeDraft(
@@ -58,10 +56,8 @@ final class TestStore {
 
         model.currentMode = .espresso
         #expect(model.addFirstEquipment(grinder: "DF64", tool: "Linea Mini"))
-        #expect(model.addRoastery(named: "Stumptown"))
-        let espressoRoastery = try #require(try all(Roastery.self).first { $0.modeRaw == "espresso" })
-        #expect(model.addBean(name: "Hair Bender", colorName: "Dark Red", roastDate: nil, to: espressoRoastery))
-        let bean = try #require(espressoRoastery.beans?.first)
+        #expect(model.addBean(name: "Hair Bender", colorName: "Dark Red", roastDate: nil, roasteryName: "Stumptown"))
+        let bean = try #require(try all(Bean.self).first { $0.name == "Hair Bender" })
         let grinder = try #require(try all(Grinder.self).first { $0.modeRaw == "espresso" })
         let tool = try #require(try all(Tool.self).first { $0.modeRaw == "espresso" })
         let draft = RecipeDraft(
@@ -192,8 +188,8 @@ final class TestStore {
     @Test func deletingARoasteryDeletesItsBeansRecipesAndPours() throws {
         let store = try TestStore()
         try store.addSampleData()
-        let drip = try #require(try store.all(Roastery.self).first { $0.modeRaw == "drip" })
-        #expect(store.model.delete(drip))
+        let onyx = try #require(store.model.roastery(named: "Onyx"))
+        #expect(store.model.delete(onyx))
         #expect(try store.count(Roastery.self) == 1)
         #expect(try store.count(Bean.self) == 1)
         #expect(try store.count(Recipe.self) == 1)
@@ -244,6 +240,122 @@ final class TestStore {
         #expect(!DeleteAllDataView.matchesPhrase("I agree"))
         #expect(!DeleteAllDataView.matchesPhrase("I agree to delete all data!"))
         #expect(!DeleteAllDataView.matchesPhrase("I agree to delete all"))
+    }
+
+    @Test func roasteriesAreMatchedByNameAndRemovedWhenEmpty() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addBean(name: "Geometry", colorName: "Grape", roastDate: nil, roasteryName: "Onyx"))
+        #expect(model.addBean(name: "Monarch", colorName: "Lemon", roastDate: nil, roasteryName: "  onyx "))
+        #expect(model.addBean(name: "Kenya", colorName: "Grass", roastDate: nil))
+        #expect(try store.count(Roastery.self) == 1)
+        #expect(model.roasteryNames() == ["Onyx"])
+
+        let geometry = try #require(try store.all(Bean.self).first { $0.name == "Geometry" })
+        let monarch = try #require(try store.all(Bean.self).first { $0.name == "Monarch" })
+        let kenya = try #require(try store.all(Bean.self).first { $0.name == "Kenya" })
+        #expect(monarch.roasteryName == "Onyx")
+        #expect(kenya.roasteryName == nil)
+
+        // Moving one bean away keeps the roastery for the other.
+        #expect(model.updateBean(monarch, name: "Monarch", colorName: "Lemon", roastDate: nil, roasteryName: "Stumptown"))
+        #expect(Set(model.roasteryNames()) == ["Onyx", "Stumptown"])
+
+        // The last bean leaving a roastery removes it.
+        #expect(model.updateBean(geometry, name: "Geometry", colorName: "Grape", roastDate: nil, roasteryName: ""))
+        #expect(model.roasteryNames() == ["Stumptown"])
+        #expect(geometry.roasteryName == nil)
+
+        #expect(model.deleteBean(monarch))
+        #expect(try store.count(Roastery.self) == 0)
+        #expect(try store.count(Bean.self) == 2)
+    }
+
+    @Test func beanNamesAreUniquePerRoastery() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addBean(name: "Geometry", colorName: "Grape", roastDate: nil, roasteryName: "Onyx"))
+        #expect(model.addBean(name: "Kenya", colorName: "Grass", roastDate: nil))
+        #expect(model.isBeanNameTaken("Geometry", roasteryName: "onyx"))
+        #expect(!model.isBeanNameTaken("Geometry", roasteryName: "Stumptown"))
+        #expect(!model.isBeanNameTaken("Geometry", roasteryName: ""))
+        #expect(model.isBeanNameTaken(" Kenya ", roasteryName: ""))
+        #expect(!model.isBeanNameTaken("Kenya", roasteryName: "Onyx"))
+        let geometry = try #require(try store.all(Bean.self).first { $0.name == "Geometry" })
+        #expect(!model.isBeanNameTaken("Geometry", roasteryName: "Onyx", excluding: geometry))
+    }
+
+    @Test func homeShowsPinnedFirstThenNewest() throws {
+        let store = try TestStore()
+        let model = store.model
+        for (index, name) in ["Oldest", "Middle", "Newest"].enumerated() {
+            let bean = Bean(name: name, colorName: "Grape", createdAt: Date(timeIntervalSince1970: Double(index) * 100))
+            store.context.insert(bean)
+        }
+        try store.context.save()
+        func order() throws -> [String] { try store.all(Bean.self).sorted(by: Bean.homeOrder).map(\.name) }
+        #expect(try order() == ["Newest", "Middle", "Oldest"])
+
+        let oldest = try #require(try store.all(Bean.self).first { $0.name == "Oldest" })
+        let middle = try #require(try store.all(Bean.self).first { $0.name == "Middle" })
+        #expect(model.setPinned(oldest, true))
+        #expect(try order() == ["Oldest", "Newest", "Middle"])
+
+        // The most recently pinned is on top.
+        middle.pinnedAt = (oldest.pinnedAt ?? Date()).addingTimeInterval(10)
+        #expect(try order() == ["Middle", "Oldest", "Newest"])
+
+        #expect(model.setPinned(middle, false))
+        #expect(model.setPinned(oldest, false))
+        #expect(try order() == ["Newest", "Middle", "Oldest"])
+    }
+
+    @Test func searchMatchesBeanOrRoastery() throws {
+        let store = try TestStore()
+        #expect(store.model.addBean(name: "Hair Bender", colorName: "Dark Red", roastDate: nil, roasteryName: "Stumptown"))
+        #expect(store.model.addBean(name: "Café Kenya", colorName: "Grass", roastDate: nil))
+        let hairBender = try #require(try store.all(Bean.self).first { $0.name == "Hair Bender" })
+        let kenya = try #require(try store.all(Bean.self).first { $0.name == "Café Kenya" })
+        #expect(hairBender.matches(search: "bender"))
+        #expect(hairBender.matches(search: "STUMP"))
+        #expect(hairBender.matches(search: "  "))
+        #expect(!hairBender.matches(search: "onyx"))
+        #expect(kenya.matches(search: "cafe"))
+        #expect(!kenya.matches(search: "stumptown"))
+    }
+
+    @Test func aBeanHoldsRecipesForBothModes() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addFirstEquipment(grinder: "DF64", tool: "Linea Mini", mode: .espresso))
+        #expect(model.addFirstEquipment(grinder: "C40", tool: "V60", mode: .drip))
+        #expect(model.addBean(name: "Geometry", colorName: "Grape", roastDate: nil, roasteryName: "Onyx"))
+        let bean = try #require(try store.all(Bean.self).first)
+        let espressoGrinder = try #require(try store.all(Grinder.self).first { $0.mode == .espresso })
+        let espressoTool = try #require(try store.all(Tool.self).first { $0.mode == .espresso })
+        let dripGrinder = try #require(try store.all(Grinder.self).first { $0.mode == .drip })
+        let dripTool = try #require(try store.all(Tool.self).first { $0.mode == .drip })
+
+        // With no recipes, a bean opens in the last mode used.
+        model.currentMode = .drip
+        #expect(model.startMode(for: bean) == .drip)
+
+        let espresso = RecipeDraft(dose: 18, grindLow: "12", grindHigh: "14", yieldGrams: 36, targetShotSeconds: 28, waterTemperatureCelsius: nil, notes: "", pours: [])
+        #expect(model.saveRecipe(espresso, editing: nil, bean: bean, grinder: espressoGrinder, tool: espressoTool) != nil)
+        #expect(bean.hasRecipe(for: .espresso))
+        #expect(!bean.hasRecipe(for: .drip))
+        // With a recipe for only one mode, it opens there.
+        #expect(model.startMode(for: bean) == .espresso)
+
+        let drip = RecipeDraft(dose: 15, grindLow: "20", grindHigh: "22", yieldGrams: nil, targetShotSeconds: nil, waterTemperatureCelsius: 93, notes: "", pours: [PourDraft(position: 0, grams: 45, seconds: 30)])
+        #expect(model.saveRecipe(drip, editing: nil, bean: bean, grinder: dripGrinder, tool: dripTool) != nil)
+        #expect(bean.recipe(grinder: espressoGrinder, tool: espressoTool)?.dose == 18)
+        #expect(bean.recipe(grinder: dripGrinder, tool: dripTool)?.dose == 15)
+        #expect(model.startMode(for: bean) == .drip)
+
+        // Each mode keeps its own current grinder.
+        #expect(model.current(.grinder, in: try store.all(Grinder.self), mode: .espresso)?.uuid == espressoGrinder.uuid)
+        #expect(model.current(.grinder, in: try store.all(Grinder.self), mode: .drip)?.uuid == dripGrinder.uuid)
     }
 
     @Test func dataCountsUseSingularForOne() {
@@ -313,6 +425,72 @@ final class TestStore {
         #expect(try target.count(Roastery.self) == 0)
         #expect(try target.count(Recipe.self) == 0)
         #expect(try target.count(PourStep.self) == 0)
+    }
+
+    @Test func beansWithoutRoasteryAndPinsSurviveABackup() throws {
+        let source = try TestStore()
+        try source.addSampleData()
+        #expect(source.model.addBean(name: "Kenya", colorName: "Grass", roastDate: nil))
+        let kenya = try #require(try source.all(Bean.self).first { $0.name == "Kenya" })
+        #expect(source.model.setPinned(kenya, true))
+        let backup = try export(source)
+        #expect(backup.version == 2)
+        #expect(backup.beansWithoutRoastery?.map(\.name) == ["Kenya"])
+        #expect(backup.summary == "2 roasteries, 3 beans, 2 recipes")
+
+        let target = try TestStore()
+        #expect(target.model.restore(backup))
+        let restored = try #require(try target.all(Bean.self).first { $0.name == "Kenya" })
+        #expect(restored.roastery == nil)
+        // Backups store times to the second.
+        let pinned = try #require(kenya.pinnedAt)
+        #expect(abs((restored.pinnedAt ?? .distantPast).timeIntervalSince(pinned)) < 1)
+        #expect(try target.count(Bean.self) == 3)
+    }
+
+    @Test func importsVersionOneBackups() throws {
+        // A file from the first release: no pins, every bean in a roastery,
+        // and separate espresso and drip roasteries with the same name.
+        let json = #"""
+        {
+          "format": "coffee-recipe-backup", "version": 1, "exportedAt": "2026-11-01T10:00:00Z",
+          "settings": {"currentMode": "drip", "selections": []},
+          "grinders": [
+            {"id": "00000000-0000-0000-0000-000000000001", "createdAt": "2026-01-01T00:00:00Z", "name": "DF64", "mode": "espresso"},
+            {"id": "00000000-0000-0000-0000-000000000002", "createdAt": "2026-01-01T00:00:00Z", "name": "C40", "mode": "drip"}
+          ],
+          "tools": [
+            {"id": "00000000-0000-0000-0000-000000000003", "createdAt": "2026-01-01T00:00:00Z", "name": "Flair", "mode": "espresso"},
+            {"id": "00000000-0000-0000-0000-000000000004", "createdAt": "2026-01-01T00:00:00Z", "name": "V60", "mode": "drip"}
+          ],
+          "roasteries": [
+            {"id": "00000000-0000-0000-0000-000000000005", "createdAt": "2026-01-01T00:00:00Z", "name": "Onyx", "mode": "espresso",
+             "beans": [{"id": "00000000-0000-0000-0000-000000000007", "createdAt": "2026-01-02T00:00:00Z", "name": "Geometry", "color": "Grape",
+               "recipes": [{"id": "00000000-0000-0000-0000-000000000009", "createdAt": "2026-01-03T00:00:00Z", "updatedAt": "2026-01-03T00:00:00Z",
+                 "grinderID": "00000000-0000-0000-0000-000000000001", "toolID": "00000000-0000-0000-0000-000000000003",
+                 "dose": 18, "grindLow": "12", "grindHigh": "14", "yieldGrams": 36, "notes": "", "pours": []}]}]},
+            {"id": "00000000-0000-0000-0000-000000000006", "createdAt": "2026-01-05T00:00:00Z", "name": "Onyx", "mode": "drip",
+             "beans": [{"id": "00000000-0000-0000-0000-000000000008", "createdAt": "2026-01-06T00:00:00Z", "name": "Geometry", "color": "Lemon",
+               "recipes": [{"id": "00000000-0000-0000-0000-00000000000A", "createdAt": "2026-01-07T00:00:00Z", "updatedAt": "2026-01-07T00:00:00Z",
+                 "grinderID": "00000000-0000-0000-0000-000000000002", "toolID": "00000000-0000-0000-0000-000000000004",
+                 "dose": 15, "grindLow": "20", "grindHigh": "22", "waterTemperatureCelsius": 93, "notes": "",
+                 "pours": [{"position": 0, "grams": 45, "seconds": 30}]}]}]}
+          ]
+        }
+        """#
+        let backup = try BackupService.decode(Data(json.utf8))
+        let store = try TestStore()
+        #expect(store.model.restore(backup))
+
+        // The two Onyx roasteries and their Geometry beans become one, with both recipes.
+        #expect(try store.count(Roastery.self) == 1)
+        let beans = try store.all(Bean.self)
+        #expect(beans.count == 1)
+        let bean = try #require(beans.first)
+        #expect(bean.hasRecipe(for: .espresso))
+        #expect(bean.hasRecipe(for: .drip))
+        #expect(bean.pinnedAt == nil)
+        #expect(try store.count(Recipe.self) == 2)
     }
 
     @Test func rejectsFilesThatAreNotBackups() {
@@ -422,6 +600,60 @@ final class TestStore {
         #expect(recipe.bean?.uuid == beanA.uuid)
         #expect(beanA.roastDate == Date(timeIntervalSince1970: 5))
         #expect(try store.count(Recipe.self) == 1)
+    }
+
+    @Test func joinsEspressoAndDripRoasteriesFromOlderVersions() throws {
+        let store = try TestStore()
+        let espressoGrinder = Grinder(name: "DF64", mode: .espresso)
+        let espressoTool = Tool(name: "Flair", mode: .espresso)
+        let dripGrinder = Grinder(name: "C40", mode: .drip)
+        let dripTool = Tool(name: "V60", mode: .drip)
+        [espressoGrinder, dripGrinder].forEach { store.context.insert($0) }
+        [espressoTool, dripTool].forEach { store.context.insert($0) }
+        let espressoOnyx = Roastery(name: "Onyx", mode: .espresso, createdAt: Date(timeIntervalSince1970: 100))
+        let dripOnyx = Roastery(name: "onyx", mode: .drip, createdAt: Date(timeIntervalSince1970: 200))
+        store.context.insert(espressoOnyx)
+        store.context.insert(dripOnyx)
+        let espressoBean = Bean(name: "Geometry", colorName: "Grape", createdAt: Date(timeIntervalSince1970: 100))
+        let dripBean = Bean(name: "Geometry", colorName: "Lemon", createdAt: Date(timeIntervalSince1970: 200))
+        dripBean.pinnedAt = Date(timeIntervalSince1970: 300)
+        store.context.insert(espressoBean)
+        store.context.insert(dripBean)
+        espressoBean.roastery = espressoOnyx
+        dripBean.roastery = dripOnyx
+        for (bean, grinder, tool) in [(espressoBean, espressoGrinder, espressoTool), (dripBean, dripGrinder, dripTool)] {
+            let recipe = Recipe()
+            store.context.insert(recipe)
+            recipe.bean = bean
+            recipe.grinder = grinder
+            recipe.tool = tool
+        }
+        try store.context.save()
+
+        #expect(try DuplicateMerger.merge(in: store.context))
+        #expect(try store.all(Roastery.self).map(\.uuid) == [espressoOnyx.uuid])
+        let beans = try store.all(Bean.self)
+        #expect(beans.map(\.uuid) == [espressoBean.uuid])
+        #expect(espressoBean.hasRecipe(for: .espresso))
+        #expect(espressoBean.hasRecipe(for: .drip))
+        #expect(espressoBean.pinnedAt == Date(timeIntervalSince1970: 300))
+        #expect(try store.count(Recipe.self) == 2)
+    }
+
+    @Test func mergesSameNamedBeansWithoutARoastery() throws {
+        let store = try TestStore()
+        let first = Bean(name: "Kenya", colorName: "Grass", createdAt: Date(timeIntervalSince1970: 100))
+        let second = Bean(name: "Kenya", colorName: "Lemon", createdAt: Date(timeIntervalSince1970: 200))
+        let withRoastery = Bean(name: "Kenya", colorName: "Grape")
+        let roastery = Roastery(name: "Onyx")
+        [first, second, withRoastery].forEach { store.context.insert($0) }
+        store.context.insert(roastery)
+        withRoastery.roastery = roastery
+        try store.context.save()
+
+        #expect(try DuplicateMerger.merge(in: store.context))
+        let names = try store.all(Bean.self).map { "\($0.name)|\($0.roasteryName ?? "-")" }.sorted()
+        #expect(names == ["Kenya|-", "Kenya|Onyx"])
     }
 
     @Test func keepsTheMostRecentlyEditedRecipe() throws {

@@ -11,16 +11,20 @@ struct SettingsView: View {
 
     @Environment(CoffeeModel.self) private var model
 
-    @State private var showGrinder = false
-    @State private var showTool = false
+    @State private var equipment: EquipmentList?
     @State private var showImport = false
     @State private var exportedFile: ExportedFile?
     @State private var isExporting = false
     @State private var showDeleteAll = false
 
-    var body: some View {
-        @Bindable var model = model
+    /// Which grinder or tool list is open.
+    private struct EquipmentList: Identifiable {
+        let kind: SelectionKind
+        let mode: BrewMode
+        var id: String { "\(mode.rawValue).\(kind.rawValue)" }
+    }
 
+    var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Settings")
@@ -31,40 +35,25 @@ struct SettingsView: View {
                 Divider()
                     .padding(.bottom, 20)
 
-                Text("Change extraction mode")
-                    .font(.smallHeading)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 16)
-
-                Picker("Extraction mode", selection: $model.currentMode) {
-                    ForEach(BrewMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                ForEach(BrewMode.allCases) { mode in
+                    Button {
+                        equipment = EquipmentList(kind: .grinder, mode: mode)
+                    } label: {
+                        DrillInRow(title: "\(mode.title) grinders")
                     }
+
+                    Divider()
+                        .padding(.bottom, 20)
+
+                    Button {
+                        equipment = EquipmentList(kind: .tool, mode: mode)
+                    } label: {
+                        DrillInRow(title: "\(mode.title) tools")
+                    }
+
+                    Divider()
+                        .padding(.bottom, 20)
                 }
-                .pickerStyle(SegmentedPickerStyle())
-                .frame(width: 200)
-                .padding(.bottom, 20)
-
-                Divider()
-                    .padding(.bottom, 20)
-
-                Button {
-                    showGrinder = true
-                } label: {
-                    DrillInRow(title: "Change or Edit grinder")
-                }
-
-                Divider()
-                    .padding(.bottom, 20)
-
-                Button {
-                    showTool = true
-                } label: {
-                    DrillInRow(title: "Change or Edit extraction tool")
-                }
-
-                Divider()
-                    .padding(.bottom, 20)
 
                 syncRow
 
@@ -100,13 +89,15 @@ struct SettingsView: View {
             }
             .padding(30)
         }
-        .sheet(isPresented: $showGrinder) {
-            GrinderView(mode: model.currentMode)
-                .saveErrorAlert()
-        }
-        .sheet(isPresented: $showTool) {
-            ToolView(mode: model.currentMode)
-                .saveErrorAlert()
+        .sheet(item: $equipment) { list in
+            Group {
+                if list.kind == .grinder {
+                    GrinderView(mode: list.mode)
+                } else {
+                    ToolView(mode: list.mode)
+                }
+            }
+            .saveErrorAlert()
         }
         .sheet(item: $exportedFile) { file in
             ShareSheet(items: [file.url])

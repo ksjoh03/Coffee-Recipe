@@ -11,13 +11,14 @@ final class Roastery: NamedModel {
     var uuid: UUID = UUID()
     var createdAt: Date = Date()
     var name: String = ""
+    /// Unused since beans are shared by both modes. Kept so older data and backups still read.
     var modeRaw: String = BrewMode.espresso.rawValue
 
     /// Deleting a roastery deletes its beans, and with them their recipes.
     @Relationship(deleteRule: .cascade, inverse: \Bean.roastery)
     var beans: [Bean]? = []
 
-    init(uuid: UUID = UUID(), name: String, mode: BrewMode, createdAt: Date = Date()) {
+    init(uuid: UUID = UUID(), name: String, mode: BrewMode = .espresso, createdAt: Date = Date()) {
         self.uuid = uuid
         self.name = name
         self.modeRaw = mode.rawValue

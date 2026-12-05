@@ -14,7 +14,14 @@ struct BeanCardView: View {
     var size: CGFloat
     var color: Color
     var name: String
+    var roastery: String? = nil
     var roastAge: String? = nil
+    var isPinned = false
+
+    /// Secondary text on the card. The dark card is mid-gray, so the hint gray would nearly vanish on it.
+    private var secondaryColor: Color {
+        colorScheme == .dark ? Color.white.opacity(0.9) : Color.hintGray
+    }
 
     var body: some View {
         ZStack {
@@ -36,13 +43,20 @@ struct BeanCardView: View {
                     Text(name)
                         .font(.smallHeading)
                         .foregroundStyle(.primary)
+                        .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let roastery {
+                        Text(roastery)
+                            .font(.featuredText)
+                            .foregroundStyle(secondaryColor)
+                            .lineLimit(2)
+                    }
 
                     if let roastAge {
                         Text(roastAge)
                             .font(.regularText)
-                            // The dark card is mid-gray, so the hint gray would nearly vanish on it.
-                            .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.9) : Color.hintGray)
+                            .foregroundStyle(secondaryColor)
                     }
                 }
                 .frame(width: size/1.7)
@@ -51,12 +65,24 @@ struct BeanCardView: View {
             }
             .padding(.leading, 15)
             .padding(.bottom, 15)
+
+            if isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(secondaryColor)
+                    .rotationEffect(.degrees(45))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.leading, 15)
+                    .padding(.top, 15)
+                    .accessibilityLabel("Pinned")
+            }
         }
         .frame(width: size, height: size)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 15))
         .padding(.trailing, 30)
     }
 }
 
 #Preview {
-    BeanCardView(size: 156, color: Color("Dark Red"), name: "Hair Bender", roastAge: "12 days since roast")
+    BeanCardView(size: 156, color: Color("Dark Red"), name: "Hair Bender", roastery: "Stumptown", roastAge: "12 days since roast", isPinned: true)
 }

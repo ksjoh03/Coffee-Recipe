@@ -68,19 +68,19 @@ The old Firestore data was one nested block, so editing a recipe meant looping t
 |---|---|---|
 | `Grinder` | id, created at, name, mode | recipes |
 | `Tool` | id, created at, name, mode | recipes |
-| `Roastery` | id, created at, name, mode | beans |
-| `Bean` | id, created at, name, color, roast date (optional) | roastery, recipes |
+| `Roastery` | id, created at, name, mode (no longer used) | beans |
+| `Bean` | id, created at, name, color, roast date (optional), pinned at (optional) | roastery (optional), recipes |
 | `Recipe` | id, updated at, dose, grind low, grind high, yield (espresso), target shot time (espresso), water temperature (drip), notes | bean, grinder, tool, pour steps |
 | `PourStep` | id, position, grams, seconds | recipe (bloom is position 0) |
 
-- `mode` is `espresso` or `drip`, saved as text so it can be used in queries. Each mode keeps its own grinders, tools, and roasteries, as today.
+- `mode` is `espresso` or `drip`, saved as text so it can be used in queries. Each mode keeps its own grinders and tools. Beans and roasteries are shared by both modes; a bean can have an espresso recipe and a drip recipe. Roasteries still have a `mode` field so older data and backups read, but it's ignored.
 - Pour steps keep a `position`, because SwiftData does not keep the order of linked lists.
 - Grind levels stay as text, since grinders use different scales.
 - iCloud rules: every field has a default value, every link is optional and has a link back, and there are no unique constraints. Duplicate names, and a second recipe for the same bean, grinder, and tool, are checked in code.
 
 ### Saved per device, not synced
 
-The current mode and each mode's current grinder, tool, and roastery are saved in the device's settings (`UserDefaults`), not in SwiftData. If they were synced, two devices could each create their own copy and show duplicates.
+The last mode used and each mode's current grinder and tool are saved in the device's settings (`UserDefaults`), not in SwiftData. If they were synced, two devices could each create their own copy and show duplicates.
 
 - If a current item was deleted on another device, the app picks the first remaining one, or none.
 - Backups still include them, so an import restores the selections.
@@ -88,16 +88,22 @@ The current mode and each mode's current grinder, tool, and roastery are saved i
 ## Sync rules
 
 - Each change is saved on the device first, then sent to iCloud in the background. The app works fully offline.
-- Two devices can create the same item before syncing, such as a grinder named "DF64" in espresso mode. When the app finds two items with the same name in the same mode, it merges them: it keeps the oldest one and moves everything linked to the other onto it.
+- Two devices can create the same item before syncing, such as a grinder named "DF64" in espresso mode. When the app finds duplicates, it merges them: it keeps the oldest one and moves everything linked to the other onto it. Grinders and tools match by name within a mode. Roasteries match by name across modes, ignoring case. Beans match by name within the same roastery, or among beans with no roastery.
+- The same merge joins the separate espresso and drip roasteries that version 1.0 made, so existing data moves to the shared bean list on its own.
 - When two recipes exist for the same bean, grinder, and tool, it keeps the one edited most recently.
 - A recipe whose grinder or tool was deleted on another device is hidden, not deleted.
 - Settings shows the sync status: on, signed out of iCloud, or iCloud storage full.
 
 ## App flow
 
-1. **First launch:** straight to the existing "Add a grinder and tool to get started" screen, with an **Import Backup** button. When iCloud is on, it notes that data from other devices may take a minute to appear.
-2. **Normal launch:** straight to Home.
-3. **Settings:** Account and Log Out are replaced by the sync status, **Export Backup**, **Import Backup**, and **Delete All Data**.
+1. **First launch:** Home shows "Add your first bean to get started" with **Add a Bean** and **Import Backup**. When iCloud is on, it notes that data from other devices may take a minute to appear.
+2. **Home:** one grid of every bean. Each block shows the bean, its roastery if it has one, and days since roast.
+   - **Order:** pinned beans first (most recently pinned on top), then the newest beans.
+   - **Search** filters by bean or roastery name. Case and accents don't matter.
+   - **Long-press** a block for **Pin to Top** / **Unpin** and **Edit Bean**.
+3. **Adding a bean:** one form with the bean name, an optional roastery, a color, and an optional roast date. Past roastery names are suggested while typing. A roastery is just a name on the bean: typing an existing one (any case) reuses it, and a roastery with no beans left is removed.
+4. **Inside a bean:** an **Espresso | Drip** switch at the top. Each mode shows its own grinder, tool, and recipe. Tapping the grinder or tool opens its list to switch or add one. The first time a mode is used, a short form asks for its grinder and tool. A bean opens in the only mode it has a recipe for, or else the mode used last.
+5. **Settings:** no mode picker. Rows for espresso grinders, espresso tools, drip grinders, and drip tools, then the sync status, **Export Backup**, **Import Backup**, and **Delete All Data**.
 
 ### Delete All Data
 
@@ -113,7 +119,7 @@ There is no in-app switch to turn iCloud sync off. iOS already has one per app i
 
 ## Backup rules
 
-- The file contains a format version, so later app versions can still read old backups.
+- The file contains a format version, so later app versions can still read old backups. Version 2 adds beans without a roastery and pins; version 1 files still import, and their separate espresso and drip roasteries are joined. Version 1.0 of the app refuses version 2 files and asks to update, instead of silently dropping beans.
 - The whole file is checked before any existing data changes.
 - A damaged file, a different kind of file, or a newer unsupported version shows an error and changes nothing.
 
@@ -256,10 +262,15 @@ On the iOS 27.2 iPhone 18 Pro simulator: launch 0.6 s once the simulator is warm
 
 - [x] Add a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no data collected, UserDefaults with reason CA92.1.
 - [x] Set `ITSAppUsesNonExemptEncryption` to NO, so App Store Connect doesn't ask about encryption for every build.
-- [ ] Create the development schema: run a debug build on an iPhone signed in to iCloud. Add one of everything with every field filled in: a grinder, a tool, a roastery, a bean with a roast date, an espresso recipe with yield, shot time, and notes, and a drip recipe with temperature and pours.
-- [ ] Deploy the CloudKit schema to production in the CloudKit Console. TestFlight and App Store builds use production, so sync won't work for testers until this is done. After this, the data structure can only gain new fields, so finish and test the models first.
-- [ ] Create the app in App Store Connect with bundle ID `com.johkeonsang.Coffee-Recipe`, or use the existing record. Raise the build number above any earlier upload.
-- [ ] In Xcode, choose Product > Archive with "Any iOS Device (arm64)" as the destination, then Distribute App > App Store Connect > Upload.
+- [x] Create the development schema: run a debug build on an iPhone signed in to iCloud. Add one of everything with every field filled in: a grinder, a tool, a roastery, a bean with a roast date, an espresso recipe with yield, shot time, and notes, and a drip recipe with temperature and pours.
+- [x] Deploy the CloudKit schema to production in the CloudKit Console. TestFlight and App Store builds use production, so sync won't work for testers until this is done. After this, the data structure can only gain new fields, so finish and test the models first.
+- [x] Create the app in App Store Connect with bundle ID `com.johkeonsang.Coffee-Recipe`, or use the existing record. Raise the build number above any earlier upload.
+- [x] In Xcode, choose Product > Archive with "Any iOS Device (arm64)" as the destination, then Distribute App > App Store Connect > Upload.
+
+### Before the next TestFlight build (shared bean list)
+
+- [ ] The bean's new **pinned at** field must reach production. Run a debug build from Xcode on an iPhone signed in to iCloud and pin a bean, so CloudKit adds `CD_pinnedAt` to `CD_Bean` in Development. Then choose **Deploy Schema Changes** in the CloudKit Console. Do this before uploading: production rejects records with a field it doesn't know, so once a TestFlight tester pins a bean, that device's changes stop uploading to iCloud.
+- [ ] Raise the build number, archive, and upload.
 
 ## Feature ideas for later
 

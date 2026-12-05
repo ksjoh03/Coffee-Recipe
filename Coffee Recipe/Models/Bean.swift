@@ -14,7 +14,10 @@ final class Bean {
     /// The name of a color in the asset catalog, such as "Dark Red".
     var colorName: String = ""
     var roastDate: Date?
+    /// When the bean was pinned to the top of Home. Nil when it isn't pinned.
+    var pinnedAt: Date?
 
+    /// Optional: a bean doesn't have to name its roastery.
     var roastery: Roastery?
 
     /// Deleting a bean deletes its recipes.
@@ -27,6 +30,39 @@ final class Bean {
         self.colorName = colorName
         self.roastDate = roastDate
         self.createdAt = createdAt
+    }
+
+    var isPinned: Bool { pinnedAt != nil }
+
+    /// The roastery's name, or nil when there is none.
+    var roasteryName: String? {
+        guard let roastery, roastery.isAlive else { return nil }
+        return roastery.name
+    }
+
+    /// True when the bean has a recipe for this mode.
+    func hasRecipe(for mode: BrewMode) -> Bool {
+        (recipes ?? []).contains { recipe in
+            recipe.isAlive && recipe.grinder.map { $0.isAlive && $0.mode == mode } == true
+        }
+    }
+
+    /// True when the bean or its roastery contains the search text. Case and accents don't matter.
+    func matches(search: String) -> Bool {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return true }
+        return name.localizedStandardContains(text) || (roasteryName?.localizedStandardContains(text) ?? false)
+    }
+
+    /// Home's order: pinned beans first (most recently pinned on top), then the newest beans.
+    static func homeOrder(_ a: Bean, _ b: Bean) -> Bool {
+        switch (a.pinnedAt, b.pinnedAt) {
+        case let (x?, y?) where x != y: return x > y
+        case (_?, nil): return true
+        case (nil, _?): return false
+        default:
+            return a.createdAt != b.createdAt ? a.createdAt > b.createdAt : a.uuid.uuidString < b.uuid.uuidString
+        }
     }
 
     /// The recipe for a grinder and tool. If sync left more than one, the most recently edited wins.

@@ -7,7 +7,8 @@ import Foundation
 import SwiftData
 
 /// Two devices can each create the same item before they sync, such as a grinder named
-/// "DF64" in espresso mode. This merges such duplicates.
+/// "DF64" in espresso mode. This merges such duplicates. Grinders and tools match within a mode;
+/// roasteries match across modes, and beans match within a roastery.
 ///
 /// Every device must pick the same survivor, or they would delete each other's copies.
 /// So the oldest item wins, with its id as the tie-breaker; both values sync unchanged.
@@ -39,14 +40,17 @@ enum DuplicateMerger {
                     extras.append(extra)
                 }
             }
+        }
 
-            let roasteries = try context.fetch(FetchDescriptor<Roastery>(predicate: #Predicate { $0.modeRaw == raw }))
-            for group in duplicateGroups(roasteries) {
-                let keeper = group[0]
-                for extra in group.dropFirst() {
-                    for bean in Array(extra.beans ?? []) { bean.roastery = keeper }
-                    extras.append(extra)
-                }
+        // Beans are shared by both modes, so roasteries match by name across modes. This also
+        // joins the separate espresso and drip roasteries that older versions made.
+        let roasteries = try context.fetch(FetchDescriptor<Roastery>())
+        // Case is ignored, as when a roastery name is typed on a bean.
+        for group in duplicateGroups(roasteries, ignoringCase: true) {
+            let keeper = group[0]
+            for extra in group.dropFirst() {
+                for bean in Array(extra.beans ?? []) { bean.roastery = keeper }
+                extras.append(extra)
             }
         }
 
@@ -55,10 +59,10 @@ enum DuplicateMerger {
             try context.save()
         }
 
-        // Beans with the same name in the same roastery.
+        // Beans with the same name in the same roastery, or with no roastery.
         let beans = try context.fetch(FetchDescriptor<Bean>())
-        let beanGroups = Dictionary(grouping: beans.filter { $0.roastery != nil }) {
-            "\($0.roastery!.uuid)|\(clean($0.name))"
+        let beanGroups = Dictionary(grouping: beans) {
+            "\($0.roastery?.uuid.uuidString ?? "none")|\(clean($0.name))"
         }
         var movedRecipes = false
         for group in beanGroups.values where group.count > 1 {
@@ -70,6 +74,7 @@ enum DuplicateMerger {
                     movedRecipes = true
                 }
                 if keeper.roastDate == nil { keeper.roastDate = extra.roastDate }
+                if keeper.pinnedAt == nil { keeper.pinnedAt = extra.pinnedAt }
                 extras.append(extra)
             }
         }
@@ -110,8 +115,8 @@ enum DuplicateMerger {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func duplicateGroups<T: NamedModel>(_ items: [T]) -> [[T]] {
-        Dictionary(grouping: items) { clean($0.name) }
+    private static func duplicateGroups<T: NamedModel>(_ items: [T], ignoringCase: Bool = false) -> [[T]] {
+        Dictionary(grouping: items) { ignoringCase ? clean($0.name).lowercased() : clean($0.name) }
             .values
             .filter { $0.count > 1 }
             .map { $0.sorted(by: isKeeper) }

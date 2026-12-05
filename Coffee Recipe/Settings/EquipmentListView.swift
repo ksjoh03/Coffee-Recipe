@@ -11,20 +11,23 @@ import SwiftData
 struct GrinderView: View {
     @Environment(CoffeeModel.self) private var model
     @Query private var grinders: [Grinder]
+    let mode: BrewMode
 
     init(mode: BrewMode) {
+        self.mode = mode
         let raw = mode.rawValue
         _grinders = Query(filter: #Predicate<Grinder> { $0.modeRaw == raw }, sort: \Grinder.name)
     }
 
     var body: some View {
         EquipmentListView(
-            title: "Grinder Selection",
+            title: "\(mode.title) Grinders",
             noun: "grinder",
             kind: .grinder,
+            mode: mode,
             items: grinders,
             recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
-            add: { model.addGrinder(named: $0) }
+            add: { model.addGrinder(named: $0, mode: mode) }
         )
     }
 }
@@ -32,20 +35,23 @@ struct GrinderView: View {
 struct ToolView: View {
     @Environment(CoffeeModel.self) private var model
     @Query private var tools: [Tool]
+    let mode: BrewMode
 
     init(mode: BrewMode) {
+        self.mode = mode
         let raw = mode.rawValue
         _tools = Query(filter: #Predicate<Tool> { $0.modeRaw == raw }, sort: \Tool.name)
     }
 
     var body: some View {
         EquipmentListView(
-            title: "Tool Selection",
+            title: "\(mode.title) Tools",
             noun: "tool",
             kind: .tool,
+            mode: mode,
             items: tools,
             recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
-            add: { model.addTool(named: $0) }
+            add: { model.addTool(named: $0, mode: mode) }
         )
     }
 }
@@ -58,6 +64,7 @@ private struct EquipmentListView<Item: NamedModel>: View {
     let title: String
     let noun: String
     let kind: SelectionKind
+    let mode: BrewMode
     let items: [Item]
     let recipeCount: (Item) -> Int
     let add: (String) -> Bool
@@ -66,7 +73,7 @@ private struct EquipmentListView<Item: NamedModel>: View {
     @State private var notice: String?
 
     var body: some View {
-        let current = model.current(kind, in: items)
+        let current = model.current(kind, in: items, mode: mode)
 
         ZStack {
             VStack {
@@ -105,7 +112,7 @@ private struct EquipmentListView<Item: NamedModel>: View {
                                 .tint(.red)
                             }
                             .onTapGesture {
-                                model.select(kind, item.uuid)
+                                model.select(kind, item.uuid, mode: mode)
                                 dismiss()
                             }
                             .onLongPressGesture {

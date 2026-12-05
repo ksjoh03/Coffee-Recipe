@@ -13,10 +13,9 @@ struct HomeView: View {
     @Environment(CoffeeModel.self) private var model
 
     var body: some View {
-        // A new mode loads a new set of grinders, tools, and roasteries.
-        // An import or merge rebuilds it too, so it never reads deleted items.
-        HomeContent(mode: model.currentMode)
-            .id("\(model.currentMode.rawValue)-\(model.dataGeneration)")
+        // An import or merge rebuilds Home, so it never reads deleted items.
+        HomeContent()
+            .id(model.dataGeneration)
     }
 }
 
@@ -24,135 +23,88 @@ private struct HomeContent: View {
 
     @Environment(CoffeeModel.self) private var model
 
-    let mode: BrewMode
+    @Query(sort: \Bean.createdAt, order: .reverse) private var allBeans: [Bean]
 
-    @Query private var grinders: [Grinder]
-    @Query private var tools: [Tool]
-    @Query private var roasteries: [Roastery]
-
-    @State private var showRoasteries = false
-    @State private var roasteryEditor: EditTarget<Roastery>?
+    @State private var search = ""
     @State private var beanEditor: EditTarget<Bean>?
-    @State private var selectedBean: Bean?
+    @State private var openBean: OpenBean?
+    @State private var showImport = false
+    @FocusState private var searchFocused: Bool
 
-    init(mode: BrewMode) {
-        self.mode = mode
-        let raw = mode.rawValue
-        _grinders = Query(filter: #Predicate<Grinder> { $0.modeRaw == raw }, sort: \Grinder.name)
-        _tools = Query(filter: #Predicate<Tool> { $0.modeRaw == raw }, sort: \Tool.name)
-        _roasteries = Query(filter: #Predicate<Roastery> { $0.modeRaw == raw }, sort: \Roastery.name)
+    /// A bean being opened, with the mode it opens in.
+    private struct OpenBean: Identifiable {
+        let bean: Bean
+        let mode: BrewMode
+        var id: UUID { bean.uuid }
     }
 
     var body: some View {
-        let currentRoastery = model.current(.roastery, in: roasteries)
+        let beans = allBeans.filter(\.isAlive).sorted(by: Bean.homeOrder)
+        let shown = beans.filter { $0.matches(search: search) }
 
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
-                if grinders.isEmpty || tools.isEmpty {
-                    OnboardingView()
-                }
-                else if let roastery = currentRoastery {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(alignment: .bottom) {
-                            Text(roastery.name)
-                                .font(.screenHeading)
-                                .foregroundStyle(.primary)
-                                .onTapGesture {
-                                    showRoasteries = true
-                                }
+                HStack(alignment: .bottom) {
+                    Text("Beans")
+                        .font(.screenHeading)
+                        .foregroundStyle(.primary)
 
-                            Spacer()
+                    Spacer()
 
-                            Button {
-                                beanEditor = EditTarget(item: nil)
-                            } label: {
-                                Image("Plus")
-                                    .padding(.bottom, 8)
-                            }
-                            .accessibilityLabel("Add bean")
-                        }
-
-                        Text("Tap to change roastery")
-                            .font(.regularText)
-                            .foregroundStyle(Color.hintGray)
-                            .padding(.bottom, 15)
-
-                        Text("\(mode.title) Mode")
-                            .font(.smallHeading)
-                            .foregroundStyle(Color.hintGray)
+                    Button {
+                        beanEditor = EditTarget(item: nil)
+                    } label: {
+                        Image("Plus")
+                            .padding(.bottom, 8)
                     }
-                    .padding(30)
-
-                    let grid = BeanGrid(width: proxy.size.width)
-                    ScrollView(showsIndicators: false) {
-                        LazyVGrid(columns: Array(repeating: GridItem(), count: grid.columns), spacing: 30) {
-                            ForEach(roastery.sortedBeans) { bean in
-                                BeanCardView(
-                                    size: grid.cardSize,
-                                    color: Color(bean.colorName),
-                                    name: bean.name,
-                                    roastAge: bean.roastAgeText()
-                                )
-                                .onTapGesture {
-                                    #if DEBUG
-                                    SpeedLog.start("Open a bean's recipe")
-                                    #endif
-                                    selectedBean = bean
-                                }
-                                .onLongPressGesture {
-                                    beanEditor = EditTarget(item: bean)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.leading, 30)
+                    .accessibilityLabel("Add bean")
                 }
-                else {
-                    // No roastery yet
-                    VStack(alignment: .center) {
-                        Spacer()
-                        HStack {
+                .padding(.horizontal, 30)
+                .padding(.top, 30)
+                .padding(.bottom, 15)
+
+                if beans.isEmpty {
+                    emptyState
+                } else {
+                    searchField
+                        .padding(.horizontal, 30)
+                        .padding(.bottom, 20)
+
+                    if shown.isEmpty {
+                        VStack {
                             Spacer()
-                            Button("Tap to add a new roastery") {
-                                roasteryEditor = EditTarget(item: nil)
-                            }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle(radius: 20))
-                            .foregroundStyle(.primary)
+                            Text("No beans match \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}")
+                                .font(.mainText)
+                                .foregroundStyle(Color.hintGray)
+                                .frame(maxWidth: .infinity)
                             Spacer()
                         }
-                        Spacer()
+                    } else {
+                        let grid = BeanGrid(width: proxy.size.width)
+                        ScrollView(showsIndicators: false) {
+                            LazyVGrid(columns: Array(repeating: GridItem(), count: grid.columns), spacing: 30) {
+                                ForEach(shown) { bean in
+                                    card(bean, size: grid.cardSize)
+                                }
+                            }
+                            .padding(.top, 5)
+                            .padding(.bottom, 30)
+                        }
+                        .scrollDismissesKeyboard(.immediately)
+                        .padding(.leading, 30)
                     }
                 }
             }
-            .sheet(isPresented: $showRoasteries) {
-                RoasteryView(mode: mode)
+            .sheet(item: $openBean) { item in
+                RecipeView(bean: item.bean, startMode: item.mode)
                     .saveErrorAlert()
-            }
-            .sheet(item: $selectedBean) { bean in
-                RecipeView(bean: bean, mode: mode)
-                    .saveErrorAlert()
-            }
-            .sheet(item: $roasteryEditor) { _ in
-                EditNameView(
-                    title: "Add Roastery",
-                    placeholder: "Roastery name",
-                    initialName: "",
-                    limit: 34,
-                    duplicateMessage: "You already have a roastery with this name. Please choose a different name.",
-                    isDuplicate: { model.isNameTaken($0, in: roasteries) },
-                    onSave: { model.addRoastery(named: $0) }
-                )
-                .presentationDetents([.fraction(0.2)])
-                .saveErrorAlert()
             }
             .sheet(item: $beanEditor) { target in
-                if let roastery = currentRoastery {
-                    EditBeanView(roastery: roastery, bean: target.item)
-                        .presentationDetents([.fraction(0.6), .large])
-                        .saveErrorAlert()
-                }
+                EditBeanView(bean: target.item)
+                    .presentationDetents([.fraction(0.75), .large])
+                    .saveErrorAlert()
             }
+            .backupImport(isPresented: $showImport)
         }
         #if DEBUG
         .onAppear {
@@ -160,6 +112,97 @@ private struct HomeContent: View {
             SpeedLog.end("Open Home tab")
         }
         #endif
+    }
+
+    private func card(_ bean: Bean, size: CGFloat) -> some View {
+        BeanCardView(
+            size: size,
+            color: Color(bean.colorName),
+            name: bean.name,
+            roastery: bean.roasteryName,
+            roastAge: bean.roastAgeText(),
+            isPinned: bean.isPinned
+        )
+        .onTapGesture {
+            #if DEBUG
+            SpeedLog.start("Open a bean's recipe")
+            #endif
+            searchFocused = false
+            openBean = OpenBean(bean: bean, mode: model.startMode(for: bean))
+        }
+        .contextMenu {
+            Button {
+                model.setPinned(bean, !bean.isPinned)
+            } label: {
+                Label(bean.isPinned ? "Unpin" : "Pin to Top", systemImage: bean.isPinned ? "pin.slash" : "pin")
+            }
+            Button {
+                beanEditor = EditTarget(item: bean)
+            } label: {
+                Label("Edit Bean", systemImage: "pencil")
+            }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.hintGray)
+                .accessibilityHidden(true)
+            TextField("Search beans or roasteries", text: $search)
+                .font(.mainText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
+                .accessibilityIdentifier("Search")
+            if !search.isEmpty {
+                Button {
+                    search = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.hintGray)
+                }
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color("Gray Text Box"))
+        )
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 15) {
+            Spacer()
+            Text("Add your first bean to get started")
+                .font(.screenHeading)
+                .foregroundStyle(Color.hintGray)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 10)
+
+            Button("Add a Bean") {
+                beanEditor = EditTarget(item: nil)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.roundedRectangle(radius: 20))
+
+            Button("Import Backup") {
+                showImport = true
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle(radius: 20))
+
+            if model.syncStatus == .on {
+                Text("Your data from other devices may take a minute to appear.")
+                    .font(.featuredText)
+                    .foregroundStyle(Color.hintGray)
+                    .multilineTextAlignment(.center)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 30)
     }
 }
 
@@ -180,33 +223,27 @@ struct BeanGrid {
     }
 }
 
-/// Shown until the current mode has a grinder and a tool.
-private struct OnboardingView: View {
+/// Shown inside a bean when a mode has no grinder or tool yet.
+struct EquipmentSetupView: View {
 
     @Environment(CoffeeModel.self) private var model
 
+    let mode: BrewMode
+
     @State private var grinder = ""
     @State private var tool = ""
-    @State private var showImport = false
 
     var body: some View {
-        @Bindable var model = model
-
         VStack(alignment: .leading, spacing: 0) {
-            Spacer()
+            Text("Add your \(mode.title.lowercased()) grinder and tool")
+                .font(.bigHeading)
+                .foregroundStyle(.primary)
+                .padding(.bottom, 8)
 
-            Text("Add a grinder and tool to get started")
-                .font(.screenHeading)
+            Text("You only need to do this once for \(mode.title.lowercased()). Every bean uses them.")
+                .font(.featuredText)
                 .foregroundStyle(Color.hintGray)
                 .padding(.bottom, 20)
-
-            Picker("Extraction mode", selection: $model.currentMode) {
-                ForEach(BrewMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(SegmentedPickerStyle())
-            .padding(.bottom, 15)
 
             TextField("Grinder Name", text: $grinder)
                 .textBox()
@@ -225,7 +262,7 @@ private struct OnboardingView: View {
             HStack {
                 Spacer()
                 Button("Go") {
-                    if model.addFirstEquipment(grinder: grinder, tool: tool) {
+                    if model.addFirstEquipment(grinder: grinder, tool: tool, mode: mode) {
                         grinder = ""
                         tool = ""
                     }
@@ -235,31 +272,9 @@ private struct OnboardingView: View {
                 .disabled(TextHelper.isBlank(grinder) || TextHelper.isBlank(tool))
                 Spacer()
             }
-            .padding(.bottom, 30)
-
-            HStack {
-                Spacer()
-                VStack(spacing: 8) {
-                    Button("Import Backup") {
-                        showImport = true
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.roundedRectangle(radius: 20))
-
-                    if model.syncStatus == .on {
-                        Text("Your data from other devices may take a minute to appear.")
-                            .font(.featuredText)
-                            .foregroundStyle(Color.hintGray)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                Spacer()
-            }
 
             Spacer()
         }
-        .padding(30)
-        .backupImport(isPresented: $showImport)
     }
 }
 

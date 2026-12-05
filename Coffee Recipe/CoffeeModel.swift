@@ -122,9 +122,9 @@ final class CoffeeModel {
     }
 
     /// The current item, or the first one if the saved choice is gone (for example, deleted on another device).
-    func current<T: NamedModel>(_ kind: SelectionKind, in items: [T]) -> T? {
+    func current<T: NamedModel>(_ kind: SelectionKind, in items: [T], mode: BrewMode? = nil) -> T? {
         let items = items.filter(\.isAlive)
-        if let id = selectedID(kind), let match = items.first(where: { $0.uuid == id }) {
+        if let id = selectedID(kind, mode: mode), let match = items.first(where: { $0.uuid == id }) {
             return match
         }
         return items.first
@@ -170,65 +170,147 @@ final class CoffeeModel {
         return save()
     }
 
-    // MARK: - Grinders, tools, and roasteries
+    // MARK: - Grinders and tools
 
-    /// Adds a grinder and makes it the current one.
+    /// Adds a grinder and makes it the current one for its mode.
     @discardableResult
-    func addGrinder(named name: String) -> Bool {
-        let grinder = Grinder(name: Self.cleanName(name), mode: currentMode)
+    func addGrinder(named name: String, mode: BrewMode? = nil) -> Bool {
+        let mode = mode ?? currentMode
+        let grinder = Grinder(name: Self.cleanName(name), mode: mode)
         context.insert(grinder)
         guard save() else { return false }
-        select(.grinder, grinder.uuid)
+        select(.grinder, grinder.uuid, mode: mode)
         return true
     }
 
-    /// Adds a tool and makes it the current one.
+    /// Adds a tool and makes it the current one for its mode.
     @discardableResult
-    func addTool(named name: String) -> Bool {
-        let tool = Tool(name: Self.cleanName(name), mode: currentMode)
+    func addTool(named name: String, mode: BrewMode? = nil) -> Bool {
+        let mode = mode ?? currentMode
+        let tool = Tool(name: Self.cleanName(name), mode: mode)
         context.insert(tool)
         guard save() else { return false }
-        select(.tool, tool.uuid)
+        select(.tool, tool.uuid, mode: mode)
         return true
     }
 
-    /// The first-launch screen adds a grinder and a tool together.
+    /// A mode's first grinder and tool, added together.
     @discardableResult
-    func addFirstEquipment(grinder grinderName: String, tool toolName: String) -> Bool {
-        let grinder = Grinder(name: Self.cleanName(grinderName), mode: currentMode)
-        let tool = Tool(name: Self.cleanName(toolName), mode: currentMode)
+    func addFirstEquipment(grinder grinderName: String, tool toolName: String, mode: BrewMode? = nil) -> Bool {
+        let mode = mode ?? currentMode
+        let grinder = Grinder(name: Self.cleanName(grinderName), mode: mode)
+        let tool = Tool(name: Self.cleanName(toolName), mode: mode)
         context.insert(grinder)
         context.insert(tool)
         guard save() else { return false }
-        select(.grinder, grinder.uuid)
-        select(.tool, tool.uuid)
+        select(.grinder, grinder.uuid, mode: mode)
+        select(.tool, tool.uuid, mode: mode)
         return true
     }
 
-    /// Adds a roastery and makes it the current one.
-    @discardableResult
-    func addRoastery(named name: String) -> Bool {
-        let roastery = Roastery(name: Self.cleanName(name), mode: currentMode)
+    // MARK: - Roasteries
+
+    /// Roastery names already used, for suggestions while typing.
+    func roasteryNames() -> [String] {
+        fetchAll(Roastery.self)
+            .filter(\.isAlive)
+            .map(\.name)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// The roastery with this name, ignoring case and spaces at the ends. Nil when there is none.
+    func roastery(named name: String) -> Roastery? {
+        let cleaned = Self.cleanName(name)
+        guard !cleaned.isEmpty else { return nil }
+        return fetchAll(Roastery.self)
+            .filter(\.isAlive)
+            .sorted { $0.createdAt < $1.createdAt }
+            .first { Self.cleanName($0.name).compare(cleaned, options: .caseInsensitive) == .orderedSame }
+    }
+
+    /// Finds the roastery by name or creates it. A blank name means no roastery.
+    private func findOrCreateRoastery(named name: String) -> Roastery? {
+        let cleaned = Self.cleanName(name)
+        guard !cleaned.isEmpty else { return nil }
+        if let existing = roastery(named: cleaned) {
+            return existing
+        }
+        let roastery = Roastery(name: cleaned)
         context.insert(roastery)
-        guard save() else { return false }
-        select(.roastery, roastery.uuid)
-        return true
+        return roastery
+    }
+
+    /// Roasteries are only names on beans now, so one with no beans left is removed.
+    /// Runs after a save, so the roastery's bean list is up to date.
+    private func removeIfEmpty(_ roastery: Roastery?) {
+        guard let roastery, roastery.isAlive else { return }
+        guard (roastery.beans ?? []).allSatisfy({ !$0.isAlive }) else { return }
+        context.delete(roastery)
+        if !save() {
+            // Not worth an error: an empty roastery is harmless and is tried again next time.
+            errorMessage = nil
+        }
     }
 
     // MARK: - Beans
 
-    func addBean(name: String, colorName: String, roastDate: Date?, to roastery: Roastery) -> Bool {
+    /// True when another bean has this name and the same roastery (or both have none).
+    func isBeanNameTaken(_ name: String, roasteryName: String, excluding: Bean? = nil) -> Bool {
+        let cleaned = Self.cleanName(name)
+        let roasteryID = roastery(named: roasteryName)?.uuid
+        let hasRoastery = !Self.cleanName(roasteryName).isEmpty
+        return fetchAll(Bean.self).contains { bean in
+            guard bean.isAlive, bean.uuid != excluding?.uuid, Self.cleanName(bean.name) == cleaned else { return false }
+            if hasRoastery {
+                // A roastery that doesn't exist yet can't hold a bean with this name.
+                return roasteryID != nil && bean.roastery?.uuid == roasteryID
+            }
+            return bean.roastery == nil
+        }
+    }
+
+    @discardableResult
+    func addBean(name: String, colorName: String, roastDate: Date?, roasteryName: String = "") -> Bool {
         let bean = Bean(name: Self.cleanName(name), colorName: colorName, roastDate: roastDate)
         context.insert(bean)
-        bean.roastery = roastery
+        bean.roastery = findOrCreateRoastery(named: roasteryName)
         return save()
     }
 
-    func updateBean(_ bean: Bean, name: String, colorName: String, roastDate: Date?) -> Bool {
+    @discardableResult
+    func updateBean(_ bean: Bean, name: String, colorName: String, roastDate: Date?, roasteryName: String) -> Bool {
+        let oldRoastery = bean.roastery
         bean.name = Self.cleanName(name)
         bean.colorName = colorName
         bean.roastDate = roastDate
+        bean.roastery = findOrCreateRoastery(named: roasteryName)
+        guard save() else { return false }
+        if oldRoastery?.uuid != bean.roastery?.uuid {
+            removeIfEmpty(oldRoastery)
+        }
+        return true
+    }
+
+    /// Deletes a bean, its recipes, and its roastery if no other bean uses it.
+    @discardableResult
+    func deleteBean(_ bean: Bean) -> Bool {
+        let roastery = bean.roastery
+        context.delete(bean)
+        guard save() else { return false }
+        removeIfEmpty(roastery)
+        return true
+    }
+
+    @discardableResult
+    func setPinned(_ bean: Bean, _ pinned: Bool) -> Bool {
+        bean.pinnedAt = pinned ? Date() : nil
         return save()
+    }
+
+    /// The mode a bean opens in: the only mode it has a recipe for, or else the last mode used.
+    func startMode(for bean: Bean) -> BrewMode {
+        let modes = BrewMode.allCases.filter { bean.hasRecipe(for: $0) }
+        return modes.count == 1 ? modes[0] : currentMode
     }
 
     // MARK: - Recipes
@@ -439,6 +521,6 @@ final class CoffeeModel {
 
     /// True when nothing has been saved yet.
     var isEmpty: Bool {
-        fetchAll(Grinder.self).isEmpty && fetchAll(Tool.self).isEmpty && fetchAll(Roastery.self).isEmpty
+        dataCounts().isEmpty
     }
 }

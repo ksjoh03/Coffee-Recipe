@@ -10,7 +10,8 @@ import SwiftData
 struct BackupFile: Codable, Equatable {
     static let formatName = "coffee-recipe-backup"
     /// Increase when the file layout changes, and keep reading older versions.
-    static let currentVersion = 1
+    /// Version 2 added beans without a roastery and pinned beans.
+    static let currentVersion = 2
 
     var format: String = BackupFile.formatName
     var version: Int = BackupFile.currentVersion
@@ -19,6 +20,8 @@ struct BackupFile: Codable, Equatable {
     var grinders: [Equipment]
     var tools: [Equipment]
     var roasteries: [Roastery]
+    /// Beans that don't name a roastery. Missing in version 1 files.
+    var beansWithoutRoastery: [Bean]? = nil
 
     struct Settings: Codable, Equatable {
         var currentMode: String
@@ -52,6 +55,8 @@ struct BackupFile: Codable, Equatable {
         var name: String
         var color: String
         var roastDate: Date?
+        /// Missing in version 1 files.
+        var pinnedAt: Date? = nil
         var recipes: [Recipe]
     }
 
@@ -135,6 +140,14 @@ enum BackupService {
             )
         }
 
+        func export(_ bean: Bean) -> BackupFile.Bean {
+            BackupFile.Bean(
+                id: bean.uuid, createdAt: bean.createdAt, name: bean.name,
+                color: bean.colorName, roastDate: bean.roastDate, pinnedAt: bean.pinnedAt,
+                recipes: (recipesByBean[bean.uuid] ?? []).compactMap(export)
+            )
+        }
+
         return BackupFile(
             exportedAt: now,
             settings: settings,
@@ -143,15 +156,10 @@ enum BackupService {
             roasteries: roasteries.map { roastery in
                 BackupFile.Roastery(
                     id: roastery.uuid, createdAt: roastery.createdAt, name: roastery.name, mode: roastery.modeRaw,
-                    beans: (beansByRoastery[roastery.uuid] ?? []).map { bean in
-                        BackupFile.Bean(
-                            id: bean.uuid, createdAt: bean.createdAt, name: bean.name,
-                            color: bean.colorName, roastDate: bean.roastDate,
-                            recipes: (recipesByBean[bean.uuid] ?? []).compactMap(export)
-                        )
-                    }
+                    beans: (beansByRoastery[roastery.uuid] ?? []).map(export)
                 )
-            }
+            },
+            beansWithoutRoastery: (beansByRoastery[nil] ?? []).map(export)
         )
     }
 
@@ -233,30 +241,34 @@ enum BackupService {
             toolModes[item.id] = item.mode
         }
 
+        var beans: [BackupFile.Bean] = backup.beansWithoutRoastery ?? []
         for roastery in backup.roasteries {
             try claim(roastery.id); try checkName(roastery.name)
             guard modes.contains(roastery.mode) else { throw fail("unknown mode") }
-            for bean in roastery.beans {
-                try claim(bean.id); try checkName(bean.name)
-                guard BeanColors.all.contains(bean.color) else { throw fail("unknown bean color") }
-                for recipe in bean.recipes {
-                    try claim(recipe.id)
-                    guard grinderModes[recipe.grinderID] == roastery.mode,
-                          toolModes[recipe.toolID] == roastery.mode
-                    else { throw fail("a recipe uses a missing grinder or tool") }
-                    try checkNumber(recipe.dose, max: 9_999)
-                    try checkNumber(recipe.yieldGrams, max: 9_999)
-                    try checkNumber(recipe.targetShotSeconds.map(Double.init), max: 9_999)
-                    try checkNumber(recipe.waterTemperatureCelsius, max: 110)
-                    guard recipe.grindLow.count <= 20, recipe.grindHigh.count <= 20, recipe.notes.count <= 5_000
-                    else { throw fail("a recipe field is too long") }
-                    var positions = Set<Int>()
-                    for pour in recipe.pours {
-                        guard (0...100).contains(pour.position), positions.insert(pour.position).inserted
-                        else { throw fail("pour steps are out of order") }
-                        try checkNumber(pour.grams, max: 9_999)
-                        try checkNumber(Double(pour.seconds), max: 9_999)
-                    }
+            beans += roastery.beans
+        }
+
+        for bean in beans {
+            try claim(bean.id); try checkName(bean.name)
+            guard BeanColors.all.contains(bean.color) else { throw fail("unknown bean color") }
+            for recipe in bean.recipes {
+                try claim(recipe.id)
+                // A bean can have recipes for both modes; each recipe's grinder and tool share a mode.
+                guard let grinderMode = grinderModes[recipe.grinderID],
+                      toolModes[recipe.toolID] == grinderMode
+                else { throw fail("a recipe uses a missing grinder or tool") }
+                try checkNumber(recipe.dose, max: 9_999)
+                try checkNumber(recipe.yieldGrams, max: 9_999)
+                try checkNumber(recipe.targetShotSeconds.map(Double.init), max: 9_999)
+                try checkNumber(recipe.waterTemperatureCelsius, max: 110)
+                guard recipe.grindLow.count <= 20, recipe.grindHigh.count <= 20, recipe.notes.count <= 5_000
+                else { throw fail("a recipe field is too long") }
+                var positions = Set<Int>()
+                for pour in recipe.pours {
+                    guard (0...100).contains(pour.position), positions.insert(pour.position).inserted
+                    else { throw fail("pour steps are out of order") }
+                    try checkNumber(pour.grams, max: 9_999)
+                    try checkNumber(Double(pour.seconds), max: 9_999)
                 }
             }
         }
@@ -284,33 +296,41 @@ enum BackupService {
             tools[item.id] = tool
         }
 
+        func insert(_ beanItem: BackupFile.Bean, in roastery: Roastery?) {
+            let bean = Bean(uuid: beanItem.id, name: beanItem.name, colorName: beanItem.color, roastDate: beanItem.roastDate, createdAt: beanItem.createdAt)
+            bean.pinnedAt = beanItem.pinnedAt
+            context.insert(bean)
+            bean.roastery = roastery
+            for recipeItem in beanItem.recipes {
+                let recipe = Recipe(uuid: recipeItem.id, createdAt: recipeItem.createdAt, updatedAt: recipeItem.updatedAt)
+                context.insert(recipe)
+                recipe.dose = recipeItem.dose
+                recipe.grindLow = recipeItem.grindLow
+                recipe.grindHigh = recipeItem.grindHigh
+                recipe.yieldGrams = recipeItem.yieldGrams
+                recipe.targetShotSeconds = recipeItem.targetShotSeconds
+                recipe.waterTemperatureCelsius = recipeItem.waterTemperatureCelsius
+                recipe.notes = recipeItem.notes
+                recipe.bean = bean
+                recipe.grinder = grinders[recipeItem.grinderID]
+                recipe.tool = tools[recipeItem.toolID]
+                for pourItem in recipeItem.pours {
+                    let step = PourStep(position: pourItem.position, grams: pourItem.grams, seconds: pourItem.seconds)
+                    context.insert(step)
+                    step.recipe = recipe
+                }
+            }
+        }
+
         for item in backup.roasteries {
             let roastery = Roastery(uuid: item.id, name: item.name, mode: BrewMode(rawValue: item.mode) ?? .espresso, createdAt: item.createdAt)
             context.insert(roastery)
             for beanItem in item.beans {
-                let bean = Bean(uuid: beanItem.id, name: beanItem.name, colorName: beanItem.color, roastDate: beanItem.roastDate, createdAt: beanItem.createdAt)
-                context.insert(bean)
-                bean.roastery = roastery
-                for recipeItem in beanItem.recipes {
-                    let recipe = Recipe(uuid: recipeItem.id, createdAt: recipeItem.createdAt, updatedAt: recipeItem.updatedAt)
-                    context.insert(recipe)
-                    recipe.dose = recipeItem.dose
-                    recipe.grindLow = recipeItem.grindLow
-                    recipe.grindHigh = recipeItem.grindHigh
-                    recipe.yieldGrams = recipeItem.yieldGrams
-                    recipe.targetShotSeconds = recipeItem.targetShotSeconds
-                    recipe.waterTemperatureCelsius = recipeItem.waterTemperatureCelsius
-                    recipe.notes = recipeItem.notes
-                    recipe.bean = bean
-                    recipe.grinder = grinders[recipeItem.grinderID]
-                    recipe.tool = tools[recipeItem.toolID]
-                    for pourItem in recipeItem.pours {
-                        let step = PourStep(position: pourItem.position, grams: pourItem.grams, seconds: pourItem.seconds)
-                        context.insert(step)
-                        step.recipe = recipe
-                    }
-                }
+                insert(beanItem, in: roastery)
             }
+        }
+        for beanItem in backup.beansWithoutRoastery ?? [] {
+            insert(beanItem, in: nil)
         }
     }
 
@@ -335,10 +355,9 @@ enum BackupService {
 extension BackupFile {
     /// A short summary for the import confirmation, such as "3 roasteries, 12 beans, 20 recipes".
     var summary: String {
-        let beans = roasteries.reduce(0) { $0 + $1.beans.count }
-        let recipes = roasteries.reduce(0) { total, roastery in
-            total + roastery.beans.reduce(0) { $0 + $1.recipes.count }
-        }
+        let allBeans = roasteries.flatMap(\.beans) + (beansWithoutRoastery ?? [])
+        let beans = allBeans.count
+        let recipes = allBeans.reduce(0) { $0 + $1.recipes.count }
         func count(_ value: Int, _ singular: String, _ plural: String) -> String {
             "\(value) \(value == 1 ? singular : plural)"
         }

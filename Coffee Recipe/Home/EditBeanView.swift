@@ -12,11 +12,13 @@ struct EditBeanView: View {
     @Environment(CoffeeModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    let roastery: Roastery
     /// Nil when adding a new bean.
     let bean: Bean?
 
     @State private var beanName = ""
+    @State private var roasteryName = ""
+    @State private var knownRoasteries: [String] = []
+    @FocusState private var roasteryFocused: Bool
     @State private var colorName = ""
     @State private var hasRoastDate = false
     @State private var roastDate = Date()
@@ -40,11 +42,39 @@ struct EditBeanView: View {
                         showWarning = false
                     }
 
+                TextField("Roastery (optional)", text: $roasteryName)
+                    .textBox()
+                    .focused($roasteryFocused)
+                    .accessibilityLabel("Roastery")
+                    .accessibilityIdentifier("Roastery")
+                    .onChange(of: roasteryName) { _, newValue in
+                        roasteryName = TextHelper.limitChars(newValue, limit: 34)
+                        showWarning = false
+                    }
+
+                if roasteryFocused && !suggestions.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(suggestions, id: \.self) { name in
+                                Button(name) {
+                                    roasteryName = name
+                                    roasteryFocused = false
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+
                 if showWarning {
-                    Text("You already have a bean with this name. Please choose a different name.")
+                    Text(duplicateMessage)
                         .font(.featuredText)
                         .foregroundStyle(.red)
                 }
+
+                Spacer().frame(height: 4)
 
                 HStack {
                     ColorBlockView(color: "Dark Red", colorName: $colorName)
@@ -104,7 +134,7 @@ struct EditBeanView: View {
         }
         .confirmationDialog("Really delete?", isPresented: $showConfirmation, titleVisibility: .visible) {
             Button("Yes, delete it", role: .destructive) {
-                if let bean, model.delete(bean) {
+                if let bean, model.deleteBean(bean) {
                     dismiss()
                 }
             }
@@ -113,28 +143,47 @@ struct EditBeanView: View {
         }
         .onAppear {
             beanName = bean?.name ?? ""
+            roasteryName = bean?.roasteryName ?? ""
+            knownRoasteries = model.roasteryNames()
             colorName = bean?.colorName ?? ""
             hasRoastDate = bean?.roastDate != nil
             roastDate = bean?.roastDate ?? Date()
         }
     }
 
+    /// Past roastery names that start with or contain what's typed. All of them while the field is empty.
+    private var suggestions: [String] {
+        let typed = CoffeeModel.cleanName(roasteryName)
+        let matches = typed.isEmpty
+            ? knownRoasteries
+            : knownRoasteries.filter { $0.localizedStandardContains(typed) }
+        // Nothing to suggest when the name already matches exactly.
+        return Array(matches.filter { $0.compare(typed, options: .caseInsensitive) != .orderedSame }.prefix(8))
+    }
+
+    private var duplicateMessage: String {
+        CoffeeModel.cleanName(roasteryName).isEmpty
+            ? "You already have a bean with this name and no roastery. Please choose a different name or add a roastery."
+            : "You already have a bean with this name from this roastery. Please choose a different name."
+    }
+
     private func save() {
         let newRoastDate = hasRoastDate ? roastDate : nil
-        let otherBeans = roastery.sortedBeans.filter { $0.uuid != bean?.uuid }
-        let cleaned = CoffeeModel.cleanName(beanName)
 
-        if otherBeans.contains(where: { CoffeeModel.cleanName($0.name) == cleaned }) {
+        if model.isBeanNameTaken(beanName, roasteryName: roasteryName, excluding: bean) {
             showWarning = true
             return
         }
 
         let saved: Bool
         if let bean {
-            let unchanged = bean.name == cleaned && bean.colorName == colorName && bean.roastDate == newRoastDate
-            saved = unchanged || model.updateBean(bean, name: beanName, colorName: colorName, roastDate: newRoastDate)
+            let unchanged = bean.name == CoffeeModel.cleanName(beanName)
+                && bean.colorName == colorName
+                && bean.roastDate == newRoastDate
+                && (bean.roasteryName ?? "") == CoffeeModel.cleanName(roasteryName)
+            saved = unchanged || model.updateBean(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
         } else {
-            saved = model.addBean(name: beanName, colorName: colorName, roastDate: newRoastDate, to: roastery)
+            saved = model.addBean(name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
         }
         if saved {
             dismiss()
