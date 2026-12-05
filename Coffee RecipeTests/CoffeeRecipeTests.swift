@@ -213,6 +213,44 @@ final class TestStore {
         #expect(store.model.current(.grinder, in: grinders)?.name == "A")
         #expect(store.model.current(.grinder, in: [Grinder]()) == nil)
     }
+
+    @Test func deleteAllDataLeavesNothingAndForgetsSelections() throws {
+        let store = try TestStore()
+        try store.addSampleData()
+        #expect(store.model.dataCounts() == DataCounts(grinders: 2, tools: 2, roasteries: 2, beans: 2, recipes: 2))
+        #expect(store.model.dataCounts().summary == "2 grinders, 2 tools, 2 roasteries, 2 beans, 2 recipes")
+        #expect(store.model.selectedID(.grinder) != nil)
+
+        #expect(store.model.deleteAllData())
+
+        #expect(store.model.dataCounts().isEmpty)
+        #expect(try store.count(PourStep.self) == 0)
+        #expect(store.model.isEmpty)
+        for mode in BrewMode.allCases {
+            for kind in SelectionKind.allCases {
+                #expect(store.model.selectedID(kind, mode: mode) == nil)
+            }
+        }
+
+        // Starting fresh works like a first launch.
+        #expect(store.model.addFirstEquipment(grinder: "C40", tool: "V60"))
+        #expect(try store.count(Grinder.self) == 1)
+    }
+
+    @Test func deleteAllNeedsTheExactSentence() {
+        #expect(DeleteAllDataView.matchesPhrase("I agree to delete all data"))
+        #expect(DeleteAllDataView.matchesPhrase("  i agree to delete all data "))
+        #expect(!DeleteAllDataView.matchesPhrase(""))
+        #expect(!DeleteAllDataView.matchesPhrase("I agree"))
+        #expect(!DeleteAllDataView.matchesPhrase("I agree to delete all data!"))
+        #expect(!DeleteAllDataView.matchesPhrase("I agree to delete all"))
+    }
+
+    @Test func dataCountsUseSingularForOne() {
+        let counts = DataCounts(grinders: 1, tools: 1, roasteries: 0, beans: 1, recipes: 3)
+        #expect(counts.summary == "1 grinder, 1 tool, 0 roasteries, 1 bean, 3 recipes")
+        #expect(!counts.isEmpty)
+    }
 }
 
 // MARK: - Backups

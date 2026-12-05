@@ -233,6 +233,68 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertTrue(appeared, "The share sheet didn't appear")
     }
 
+    // MARK: - Delete all data
+
+    func testDeleteAllDataTakesSeveralSteps() throws {
+        let app = launch(reset: true)
+        addBasics(app, grinder: "DF64", tool: "Linea Mini", roastery: "Stumptown", bean: "Hair Bender", color: "Dark Red")
+
+        app.tabBars.buttons["Settings"].tap()
+        let row = app.buttons["Delete all data"]
+        wait(row)
+        var tries = 0
+        while !row.isHittable && tries < 4 {
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        row.tap()
+
+        // Step 1: the warning lists what will be deleted.
+        wait(app.staticTexts["This deletes everything in Coffee Recipe"])
+        XCTAssertTrue(app.staticTexts["You have 1 grinder, 1 tool, 1 roastery, 1 bean, 0 recipes."].exists)
+        XCTAssertTrue(app.buttons["Export Backup First"].exists)
+        snap("Delete 1 warning")
+
+        // Closing here keeps everything.
+        app.buttons["Close"].tap()
+        wait(row)
+        row.tap()
+        wait(app.buttons["Continue"])
+        app.buttons["Continue"].tap()
+
+        // Step 2: Delete stays off until the whole sentence is typed.
+        let delete = app.buttons["Delete All Data"]
+        wait(delete)
+        XCTAssertFalse(delete.isEnabled)
+        type(app, "Confirmation sentence", "I agree")
+        XCTAssertFalse(delete.isEnabled)
+        field(app, "Confirmation sentence").typeText(" to delete all data")
+        XCTAssertTrue(delete.isEnabled)
+        snap("Delete 2 sentence")
+
+        // Step 3: one last confirmation. Cancel keeps everything.
+        delete.tap()
+        let alert = app.alerts["Delete all data?"]
+        wait(alert)
+        snap("Delete 3 last confirmation")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        delete.tap()
+        wait(alert)
+        alert.buttons["Delete"].tap()
+
+        // The sheet closes and the app starts fresh.
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
+        app.tabBars.buttons["Home"].tap()
+        wait(app.staticTexts["Add a grinder and tool to get started"])
+        XCTAssertFalse(app.staticTexts["Hair Bender"].exists)
+
+        // It stays empty after a relaunch.
+        app.terminate()
+        let relaunched = launch(reset: false)
+        wait(relaunched.staticTexts["Add a grinder and tool to get started"])
+    }
+
     // MARK: - Screenshots
 
     private func snap(_ name: String) {

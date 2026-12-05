@@ -269,13 +269,7 @@ enum BackupService {
 
     /// Deletes everything and rebuilds it from the backup. The caller saves, or rolls back on failure.
     static func replaceAll(in context: ModelContext, with backup: BackupFile) {
-        // Delete each object one by one (not a batch delete) so deletions sync through iCloud.
-        deleteAll(PourStep.self, in: context)
-        deleteAll(Recipe.self, in: context)
-        deleteAll(Bean.self, in: context)
-        deleteAll(Roastery.self, in: context)
-        deleteAll(Grinder.self, in: context)
-        deleteAll(Tool.self, in: context)
+        deleteEverything(in: context)
 
         var grinders: [UUID: Grinder] = [:]
         for item in backup.grinders {
@@ -318,6 +312,17 @@ enum BackupService {
                 }
             }
         }
+    }
+
+    /// Deletes every saved item. The caller saves, or rolls back on failure.
+    static func deleteEverything(in context: ModelContext) {
+        // Delete each object one by one (not a batch delete) so deletions sync through iCloud.
+        deleteAll(PourStep.self, in: context)
+        deleteAll(Recipe.self, in: context)
+        deleteAll(Bean.self, in: context)
+        deleteAll(Roastery.self, in: context)
+        deleteAll(Grinder.self, in: context)
+        deleteAll(Tool.self, in: context)
     }
 
     private static func deleteAll<T: PersistentModel>(_ type: T.Type, in context: ModelContext) {

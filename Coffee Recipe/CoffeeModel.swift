@@ -36,6 +36,33 @@ struct PourDraft: Equatable {
     var seconds: Int
 }
 
+/// How many of each item are saved.
+struct DataCounts: Equatable {
+    var grinders: Int
+    var tools: Int
+    var roasteries: Int
+    var beans: Int
+    var recipes: Int
+
+    var isEmpty: Bool {
+        grinders + tools + roasteries + beans + recipes == 0
+    }
+
+    /// For example "2 grinders, 1 tool, 3 roasteries, 12 beans, 1 recipe".
+    var summary: String {
+        func count(_ value: Int, _ singular: String, _ plural: String) -> String {
+            "\(value) \(value == 1 ? singular : plural)"
+        }
+        return [
+            count(grinders, "grinder", "grinders"),
+            count(tools, "tool", "tools"),
+            count(roasteries, "roastery", "roasteries"),
+            count(beans, "bean", "beans"),
+            count(recipes, "recipe", "recipes")
+        ].joined(separator: ", ")
+    }
+}
+
 /// Shared app state and every change to saved data.
 ///
 /// Saved data lives in SwiftData. The current mode and each mode's current grinder,
@@ -368,6 +395,33 @@ final class CoffeeModel {
         }
         selections = restored
         mergeDuplicates()
+        return true
+    }
+
+    // MARK: - Delete all data
+
+    /// How much is saved, for the delete-all warning.
+    func dataCounts() -> DataCounts {
+        func count<T: PersistentModel>(_ type: T.Type) -> Int {
+            (try? context.fetchCount(FetchDescriptor<T>())) ?? 0
+        }
+        return DataCounts(
+            grinders: count(Grinder.self),
+            tools: count(Tool.self),
+            roasteries: count(Roastery.self),
+            beans: count(Bean.self),
+            recipes: count(Recipe.self)
+        )
+    }
+
+    /// Deletes every grinder, tool, roastery, bean, and recipe so the app starts fresh.
+    /// With iCloud sync on, the deletions reach the user's other devices too. Nothing changes if saving fails.
+    @discardableResult
+    func deleteAllData() -> Bool {
+        BackupService.deleteEverything(in: context)
+        guard save() else { return false }
+        dataGeneration += 1
+        selections = [:]
         return true
     }
 

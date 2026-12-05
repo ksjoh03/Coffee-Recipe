@@ -97,7 +97,19 @@ The current mode and each mode's current grinder, tool, and roastery are saved i
 
 1. **First launch:** straight to the existing "Add a grinder and tool to get started" screen, with an **Import Backup** button. When iCloud is on, it notes that data from other devices may take a minute to appear.
 2. **Normal launch:** straight to Home.
-3. **Settings:** Account and Log Out are replaced by the sync status, **Export Backup**, and **Import Backup**.
+3. **Settings:** Account and Log Out are replaced by the sync status, **Export Backup**, **Import Backup**, and **Delete All Data**.
+
+### Delete All Data
+
+Lets someone start fresh. With iCloud sync on, it also deletes the data from iCloud and the user's other devices, so it takes several deliberate steps:
+
+1. A warning lists how much will be deleted and where, and offers **Export Backup First**. **Continue** moves on.
+2. The user types "I agree to delete all data". Case and spaces at the ends don't matter. **Delete All Data** stays off until it matches.
+3. A last alert asks "Delete all data?" with **Delete** and **Cancel**.
+
+Afterward the app shows the first-launch screen. The current mode stays; the saved grinder, tool, and roastery choices are cleared. Items are deleted one by one, like an import, so the deletions sync.
+
+There is no in-app switch to turn iCloud sync off. iOS already has one per app in the Settings app, and switching the store while the app runs risks deleted items coming back or items appearing twice.
 
 ## Backup rules
 
@@ -198,6 +210,7 @@ xcrun simctl spawn booted log show --last 30m --predicate 'category == "SpeedTes
 - [x] Check temperature, shot time, notes, and ratio on both modes (UI test, values filled in; the ratio math has a unit test)
 - [ ] Export, delete the app, reinstall, import, and confirm everything returns. Done: export then import restores everything (unit test, and in the app with the speed test data); Export opens the share sheet (UI test). Not yet: picking the file in the Files picker, which UI tests can't drive reliably.
 - [x] Import a damaged file and confirm existing data is unchanged (unit tests: damaged, wrong kind, and newer version)
+- [x] Delete all data: every step, Cancel and Close keep the data, the sentence must match, and the app starts fresh after a relaunch (UI test; unit tests for the delete and the sentence check)
 - [ ] Check light mode, dark mode, and iPad
 - [x] Run the app on the oldest and newest supported versions: iOS 18.5 and iOS 27.2 (all tests), and iOS 26.4 (unit tests and the main UI test)
 - [x] Run the speed test below
@@ -212,6 +225,7 @@ Needs two devices, or a device and the simulator, signed in to the same Apple Ac
 - [ ] Delete the app, reinstall, and confirm the data returns from iCloud
 - [ ] Sign out of iCloud and confirm the app still works on the device
 - [ ] Import a backup and confirm the other device ends up with the same data
+- [ ] Delete all data and confirm the other device ends up empty too
 
 ### Speed test
 

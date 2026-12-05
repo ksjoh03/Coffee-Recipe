@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var showImport = false
     @State private var exportedFile: ExportedFile?
     @State private var isExporting = false
+    @State private var showDeleteAll = false
 
     var body: some View {
         @Bindable var model = model
@@ -87,6 +88,15 @@ struct SettingsView: View {
                 }
 
                 Divider()
+                    .padding(.bottom, 20)
+
+                Button {
+                    showDeleteAll = true
+                } label: {
+                    DrillInRow(title: "Delete all data", color: .red)
+                }
+
+                Divider()
             }
             .padding(30)
         }
@@ -103,6 +113,10 @@ struct SettingsView: View {
                 .presentationDetents([.medium, .large])
         }
         .backupImport(isPresented: $showImport)
+        .sheet(isPresented: $showDeleteAll) {
+            DeleteAllDataView()
+                .saveErrorAlert()
+        }
     }
 
     private var syncRow: some View {
