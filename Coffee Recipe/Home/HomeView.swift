@@ -14,8 +14,12 @@ struct HomeView: View {
 
     var body: some View {
         // An import or merge rebuilds Home, so it never reads deleted items.
-        HomeContent()
-            .id(model.dataGeneration)
+        // The navigation stack stays outside the rebuild: on iOS 18, replacing it
+        // while another tab is showing crashes when you come back to Home.
+        NavigationStack {
+            HomeContent()
+                .id(model.dataGeneration)
+        }
     }
 }
 
@@ -29,7 +33,7 @@ private struct HomeContent: View {
     @State private var beanEditor: EditTarget<Bean>?
     @State private var openBean: OpenBean?
     @State private var showImport = false
-    @FocusState private var searchFocused: Bool
+    @State private var width: CGFloat = 390
 
     /// A bean being opened, with the mode it opens in.
     private struct OpenBean: Identifiable {
@@ -42,70 +46,66 @@ private struct HomeContent: View {
         let beans = allBeans.filter(\.isAlive).sorted(by: Bean.homeOrder)
         let shown = beans.filter { $0.matches(search: search) }
 
-        GeometryReader { proxy in
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .bottom) {
-                    Text("Beans")
-                        .font(.screenHeading)
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    Button {
-                        beanEditor = EditTarget(item: nil)
-                    } label: {
-                        Image("Plus")
-                            .padding(.bottom, 8)
-                    }
-                    .accessibilityLabel("Add bean")
-                }
-                .padding(.horizontal, 30)
-                .padding(.top, 30)
-                .padding(.bottom, 15)
-
-                if beans.isEmpty {
-                    emptyState
-                } else {
-                    searchField
-                        .padding(.horizontal, 30)
-                        .padding(.bottom, 20)
-
-                    if shown.isEmpty {
-                        VStack {
-                            Spacer()
-                            Text("No beans match \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}")
-                                .font(.mainText)
-                                .foregroundStyle(Color.hintGray)
-                                .frame(maxWidth: .infinity)
-                            Spacer()
-                        }
-                    } else {
-                        let grid = BeanGrid(width: proxy.size.width)
-                        ScrollView(showsIndicators: false) {
-                            LazyVGrid(columns: Array(repeating: GridItem(), count: grid.columns), spacing: 30) {
-                                ForEach(shown) { bean in
-                                    card(bean, size: grid.cardSize)
-                                }
-                            }
-                            .padding(.top, 5)
-                            .padding(.bottom, 30)
-                        }
-                        .scrollDismissesKeyboard(.immediately)
-                        .padding(.leading, 30)
+        // The scroll view is always the root, even when empty, so the bars don't
+        // jump when beans arrive after launch (for example from iCloud).
+        ScrollView {
+            if !shown.isEmpty {
+                let grid = BeanGrid(width: width)
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.fixed(grid.cardSize), spacing: BeanGrid.spacing), count: grid.columns),
+                    spacing: BeanGrid.spacing
+                ) {
+                    ForEach(shown) { bean in
+                        card(bean, size: grid.cardSize)
                     }
                 }
+                .padding(.horizontal, BeanGrid.margin)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
-            .sheet(item: $openBean) { item in
-                RecipeView(bean: item.bean, startMode: item.mode)
-                    .saveErrorAlert()
-            }
-            .sheet(item: $beanEditor) { target in
-                EditBeanView(bean: target.item)
-                    .presentationDetents([.fraction(0.75), .large])
-                    .saveErrorAlert()
-            }
-            .backupImport(isPresented: $showImport)
         }
+        .scrollDismissesKeyboard(.immediately)
+        // An empty scroll view has no width, so fill the screen for the messages below.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            if beans.isEmpty {
+                emptyState
+            } else if shown.isEmpty {
+                ContentUnavailableView {
+                    Label("No beans match \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}", systemImage: "magnifyingglass")
+                } description: {
+                    Text("Try a bean or roastery name.")
+                }
+            }
+        }
+        .background(Color(.systemGroupedBackground))
+        // Measured here, not with a GeometryReader around the scroll view, so the bars still track scrolling.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .navigationTitle("Beans")
+        // Inline: with the search bar always showing, iOS starts the large title collapsed anyway.
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    beanEditor = EditTarget(item: nil)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Add bean")
+            }
+        }
+        // Always attached, so the bar doesn't jump in when the first bean is added.
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search beans or roasteries")
+        .sheet(item: $openBean) { item in
+            RecipeView(bean: item.bean, startMode: item.mode)
+                .saveErrorAlert()
+        }
+        .sheet(item: $beanEditor) { target in
+            EditBeanView(bean: target.item)
+                .presentationDetents([.fraction(0.75), .large])
+                .saveErrorAlert()
+        }
+        .backupImport(isPresented: $showImport)
         #if DEBUG
         .onAppear {
             SpeedLog.reportLaunchOnce()
@@ -127,7 +127,6 @@ private struct HomeContent: View {
             #if DEBUG
             SpeedLog.start("Open a bean's recipe")
             #endif
-            searchFocused = false
             openBean = OpenBean(bean: bean, mode: model.startMode(for: bean))
         }
         .contextMenu {
@@ -144,86 +143,48 @@ private struct HomeContent: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.hintGray)
-                .accessibilityHidden(true)
-            TextField("Search beans or roasteries", text: $search)
-                .font(.mainText)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($searchFocused)
-                .accessibilityIdentifier("Search")
-            if !search.isEmpty {
-                Button {
-                    search = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.hintGray)
-                }
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(10)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color("Gray Text Box"))
-        )
-    }
-
     private var emptyState: some View {
-        VStack(spacing: 15) {
-            Spacer()
-            Text("Add your first bean to get started")
-                .font(.screenHeading)
-                .foregroundStyle(Color.hintGray)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 10)
-
+        ContentUnavailableView {
+            Label("Add your first bean", systemImage: "cup.and.saucer")
+        } description: {
+            if model.syncStatus == .on {
+                Text("Save a recipe for each coffee you brew. Your beans from other devices may take a minute to appear.")
+            } else {
+                Text("Save a recipe for each coffee you brew.")
+            }
+        } actions: {
             Button("Add a Bean") {
                 beanEditor = EditTarget(item: nil)
             }
             .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 20))
 
             Button("Import Backup") {
                 showImport = true
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.roundedRectangle(radius: 20))
-
-            if model.syncStatus == .on {
-                Text("Your data from other devices may take a minute to appear.")
-                    .font(.featuredText)
-                    .foregroundStyle(Color.hintGray)
-                    .multilineTextAlignment(.center)
-            }
-            Spacer()
         }
-        .padding(.horizontal, 30)
     }
 }
 
-/// Columns and card size for the bean grid. Phones get two columns, as before;
+/// Columns and card size for the bean grid. Phones get two columns;
 /// wider screens, such as an open iPhone Duo or an iPad, fit more cards of about the same size.
 struct BeanGrid {
     let columns: Int
     let cardSize: CGFloat
 
     /// The smallest card before a column is dropped, in points.
-    static let minimumCardSize: CGFloat = 150
+    static let minimumCardSize: CGFloat = 160
+    /// Space between cards, and from the screen edges.
+    static let spacing: CGFloat = 16
+    static let margin: CGFloat = 20
 
     init(width: CGFloat) {
-        // Each column takes the card plus 30 points of space; the grid starts 30 points in.
-        let available = max(width - 30, 0)
-        columns = max(2, Int(available / (Self.minimumCardSize + 30)))
-        cardSize = max(available / CGFloat(columns) - 30, 0)
+        let available = max(width - 2 * Self.margin, 0)
+        columns = max(2, Int((available + Self.spacing) / (Self.minimumCardSize + Self.spacing)))
+        cardSize = max((available - Self.spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 }
 
-/// Shown inside a bean when a mode has no grinder or tool yet.
+/// Shown inside a bean when a mode has no grinder, or no machine or dripper, yet.
 struct EquipmentSetupView: View {
 
     @Environment(CoffeeModel.self) private var model
@@ -235,15 +196,15 @@ struct EquipmentSetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Add your \(mode.title.lowercased()) grinder and tool")
-                .font(.bigHeading)
+            Text("Add your \(mode.title.lowercased()) grinder and \(mode.toolNoun)")
+                .font(.headline)
                 .foregroundStyle(.primary)
-                .padding(.bottom, 8)
+                .padding(.bottom, 4)
 
             Text("You only need to do this once for \(mode.title.lowercased()). Every bean uses them.")
-                .font(.featuredText)
-                .foregroundStyle(Color.hintGray)
-                .padding(.bottom, 20)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 16)
 
             TextField("Grinder Name", text: $grinder)
                 .textBox()
@@ -252,28 +213,25 @@ struct EquipmentSetupView: View {
                 }
                 .padding(.bottom, 15)
 
-            TextField("Tool Name", text: $tool)
+            TextField("\(mode.toolNoun.capitalized) Name", text: $tool)
                 .textBox()
                 .onChange(of: tool) { _, newValue in
                     tool = TextHelper.limitChars(newValue, limit: 60)
                 }
                 .padding(.bottom, 15)
 
-            HStack {
-                Spacer()
-                Button("Go") {
-                    if model.addFirstEquipment(grinder: grinder, tool: tool, mode: mode) {
-                        grinder = ""
-                        tool = ""
-                    }
+            Button {
+                if model.addFirstEquipment(grinder: grinder, tool: tool, mode: mode) {
+                    grinder = ""
+                    tool = ""
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 20))
-                .disabled(TextHelper.isBlank(grinder) || TextHelper.isBlank(tool))
-                Spacer()
+            } label: {
+                Text("Save")
+                    .frame(maxWidth: .infinity)
             }
-
-            Spacer()
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(TextHelper.isBlank(grinder) || TextHelper.isBlank(tool))
         }
     }
 }

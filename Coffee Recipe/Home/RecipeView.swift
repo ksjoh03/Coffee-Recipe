@@ -42,6 +42,7 @@ struct RecipeView: View {
 private struct RecipeModeView: View {
 
     @Environment(CoffeeModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
 
     let bean: Bean
     @Binding var mode: BrewMode
@@ -77,37 +78,64 @@ private struct RecipeModeView: View {
     private var recipe: Recipe? { bean.recipe(grinder: grinder, tool: tool) }
     private var steps: [PourStep] { mode == .drip ? (recipe?.sortedPours ?? []) : [] }
 
+    /// "Stumptown · 12 days since roast", or whichever part exists.
+    private var subtitle: String? {
+        let parts = [bean.roasteryName, bean.roastAgeText()].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         ZStack {
-            VStack {
-                SheetHeader(title: bean.name)
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, -12)
+                        }
 
-                VStack(alignment: .leading, spacing: 0) {
-                    if let roastery = bean.roasteryName {
-                        Text(roastery)
-                            .font(.mainText)
-                            .foregroundStyle(Color.hintGray)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, -30)
-                            .padding(.bottom, 15)
-                    }
+                        Picker("Brew method", selection: $mode) {
+                            ForEach(BrewMode.allCases) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(phase != .idle)
 
-                    Picker("Brew method", selection: $mode) {
-                        ForEach(BrewMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                        if grinders.isEmpty || tools.isEmpty {
+                            EquipmentSetupView(mode: mode)
+                        } else {
+                            equipmentChips
+
+                            if let recipe {
+                                recipeDetails(recipe)
+                            } else {
+                                noRecipe
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .disabled(phase != .idle)
-                    .padding(.bottom, 25)
-
-                    if grinders.isEmpty || tools.isEmpty {
-                        EquipmentSetupView(mode: mode)
-                    } else {
-                        recipeArea
+                    .padding(.horizontal, 16) // Lines up with the large title.
+                    .padding(.bottom, 30)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .background(Color(.systemGroupedBackground))
+                .navigationTitle(bean.name)
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        ToolbarCloseButton()
+                    }
+                    if let recipe {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Edit") {
+                                editor = EditTarget(item: recipe)
+                            }
+                            .disabled(phase != .idle)
+                        }
                     }
                 }
-                .padding(.horizontal, 30)
             }
 
             timerOverlay
@@ -153,179 +181,184 @@ private struct RecipeModeView: View {
         #endif
     }
 
-    /// The grinder, tool, and the recipe for them.
-    @ViewBuilder
-    private var recipeArea: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 0) {
-                equipmentButton(
-                    icon: "Powder-icon", name: grinder?.name ?? "Grinder", label: "Grinder",
-                    iconPadding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 5)
-                ) { showGrinders = true }
-                .padding(.bottom, 14)
+    // MARK: - Equipment
 
-                equipmentButton(
-                    icon: "Waterdrop-icon", name: tool?.name ?? "Tool", label: "Tool",
-                    iconPadding: EdgeInsets(top: 0, leading: 3, bottom: 0, trailing: 7)
-                ) { showTools = true }
-            }
-
-            Spacer()
-
-            if let recipe {
-                Button("Edit") {
-                    editor = EditTarget(item: recipe)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.roundedRectangle(radius: 20))
-                .disabled(phase != .idle)
-            }
-        }
-        .padding(.bottom, 25)
-
-        if let recipe {
-            recipeDetails(recipe)
-        } else {
-            // No recipe yet for this grinder and tool
-            VStack(alignment: .center) {
-                Spacer()
-                HStack {
-                    Spacer()
-                    Button("Tap to add recipe") {
-                        editor = EditTarget(item: nil)
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.roundedRectangle(radius: 20))
-                    .foregroundStyle(.primary)
-                    .disabled(grinder == nil || tool == nil)
-                    Spacer()
-                }
-                Spacer()
-            }
+    /// The grinder and the machine or dripper. Tapping one opens its list, to switch or add one.
+    private var equipmentChips: some View {
+        HStack(spacing: 8) {
+            chip(icon: BrewMode.grinderIcon, name: grinder?.name ?? "Grinder", label: "Grinder") { showGrinders = true }
+            chip(icon: mode.toolIcon, name: tool?.name ?? mode.toolNoun.capitalized, label: mode.toolNoun.capitalized) { showTools = true }
+            Spacer(minLength: 0)
         }
     }
 
-    /// Tapping the grinder or tool opens its list, to switch or add one.
-    private func equipmentButton(icon: String, name: String, label: String, iconPadding: EdgeInsets, action: @escaping () -> Void) -> some View {
+    private func chip(icon: String, name: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 0) {
-                Image(icon)
-                    .padding(iconPadding)
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.footnote)
                 Text(name)
-                    .font(.smallHeading)
-                    .foregroundStyle(.primary)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.hintGray)
-                    .padding(.leading, 6)
-                Spacer()
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(.primary)
         .disabled(phase != .idle)
         .accessibilityLabel("\(label): \(name)")
         .accessibilityHint("Choose a different \(label.lowercased())")
+    }
+
+    private var noRecipe: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "list.bullet.clipboard")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("No \(mode.title.lowercased()) recipe yet")
+                .font(.headline)
+            Text("Add one for \(grinder?.name ?? "this grinder") and \(tool?.name ?? "this \(mode.toolNoun)").")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Add Recipe") {
+                editor = EditTarget(item: nil)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(grinder == nil || tool == nil)
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
     }
 
     // MARK: - Recipe details
 
     @ViewBuilder
     private func recipeDetails(_ recipe: Recipe) -> some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    infoBlock("Beans", "\(NumberText.format(recipe.dose))g", bottomPadding: 0)
-
-                    Spacer()
-
-                    if mode == .drip && !steps.isEmpty {
-                        Button("Start") {
-                            phase = .prompt(0)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 20))
-                        .tint(.green)
-                        .disabled(phase != .idle)
-                    }
+        // The values checked while brewing, in order.
+        HStack(spacing: 6) {
+            tile("Dose", "\(NumberText.format(recipe.dose))g")
+            if mode == .espresso {
+                if let yieldGrams = recipe.yieldGrams {
+                    arrow
+                    tile("Yield", "\(NumberText.format(yieldGrams))g")
                 }
-                .padding(.bottom, 35)
-
-                HStack {
-                    Text("Grind Level")
-                        .font(.bigHeading)
-                        .foregroundStyle(.primary)
-                        .padding(.bottom, 10)
-
-                    Spacer()
-
-                    if phase != .idle {
-                        Button("Cancel") {
-                            phase = .idle
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 20))
-                        .tint(.red)
-                    }
+                if let seconds = recipe.targetShotSeconds {
+                    arrow
+                    tile("Time", "\(seconds)s")
                 }
-
-                Text("\(recipe.grindLow) - \(recipe.grindHigh)")
-                    .font(.infoText)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 35)
-
-                if mode == .espresso {
-                    if let yieldGrams = recipe.yieldGrams {
-                        infoBlock("Extraction", "\(NumberText.format(yieldGrams))g")
-                    }
-                    if let seconds = recipe.targetShotSeconds {
-                        infoBlock("Shot Time", "\(seconds)s")
-                    }
-                } else if let celsius = recipe.waterTemperatureCelsius {
-                    infoBlock("Water", TemperatureText.format(celsius: celsius))
+            } else {
+                let water = steps.reduce(0) { $0 + $1.grams }
+                if water > 0 {
+                    arrow
+                    tile("Water", "\(NumberText.format(water))g")
                 }
-
-                if let ratio = recipe.ratio(for: mode) {
-                    infoBlock("Ratio", NumberText.ratio(ratio))
-                }
-
-                ForEach(Array(steps.enumerated()), id: \.element.uuid) { index, step in
-                    DripRecipeDetail(
-                        title: step.title,
-                        grams: step.grams,
-                        total: steps.prefix(index + 1).reduce(0) { $0 + $1.grams },
-                        seconds: secondsShown(for: index, step: step),
-                        state: state(for: index)
-                    )
-                }
-
-                if !recipe.notes.isEmpty {
-                    Text("Notes")
-                        .font(.bigHeading)
-                        .foregroundStyle(.primary)
-                        .padding(.bottom, 10)
-
-                    Text(recipe.notes)
-                        .font(.mainText)
-                        .foregroundStyle(.primary)
-                        .padding(.bottom, 35)
+                if let celsius = recipe.waterTemperatureCelsius {
+                    tile("Temp", TemperatureText.format(celsius: celsius))
                 }
             }
         }
+
+        HStack(spacing: 8) {
+            tile("Grind level", "\(recipe.grindLow) – \(recipe.grindHigh)")
+            if let ratio = recipe.ratio(for: mode) {
+                tile("Ratio", NumberText.ratio(ratio))
+                    .frame(maxWidth: 120)
+            }
+        }
+
+        if !steps.isEmpty {
+            pourSteps
+        }
+
+        if !recipe.notes.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Notes")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(recipe.notes)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
     }
 
-    private func infoBlock(_ title: String, _ value: String, bottomPadding: CGFloat = 35) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.bigHeading)
-                .foregroundStyle(.primary)
-                .padding(.bottom, 10)
+    private var arrow: some View {
+        Image(systemName: "arrow.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
 
+    private func tile(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text(value)
-                .font(.infoText)
+                .font(.title2.weight(.semibold))
+                .monospacedDigit()
                 .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
-        .padding(.bottom, bottomPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The pour steps, with the timer's Start and Cancel.
+    private var pourSteps: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Pours")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if phase == .idle {
+                    Button("Start") {
+                        phase = .prompt(0)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(.green)
+                    .controlSize(.small)
+                } else {
+                    Button("Cancel", role: .destructive) {
+                        phase = .idle
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                }
+            }
+            .padding(.bottom, 6)
+
+            ForEach(Array(steps.enumerated()), id: \.element.uuid) { index, step in
+                if index > 0 {
+                    Divider()
+                }
+                DripRecipeDetail(
+                    title: step.title,
+                    grams: step.grams,
+                    total: steps.prefix(index + 1).reduce(0) { $0 + $1.grams },
+                    seconds: secondsShown(for: index, step: step),
+                    state: state(for: index)
+                )
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: - Timer

@@ -67,7 +67,7 @@ enum SpeedTestData {
 
         for mode in BrewMode.allCases {
             let grinders = (1...2).map { Grinder(name: "\(mode.title) Grinder \($0)", mode: mode) }
-            let tools = (1...2).map { Tool(name: "\(mode.title) Tool \($0)", mode: mode) }
+            let tools = (1...2).map { Tool(name: mode == .espresso ? "Espresso Machine \($0)" : "Dripper \($0)", mode: mode) }
             grinders.forEach { context.insert($0) }
             tools.forEach { context.insert($0) }
 

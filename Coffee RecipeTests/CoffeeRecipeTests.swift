@@ -122,12 +122,12 @@ final class TestStore {
     }
 
     @Test func beanGridKeepsPhoneSizeAndAddsColumnsWhenWide() {
-        // Phones: two columns, the same card size as before.
+        // Phones: two columns filling the width between the 20pt margins and 16pt gap.
         let phoneWidths: [CGFloat] = [375, 393, 440]
         for width in phoneWidths {
             let grid = BeanGrid(width: width)
             #expect(grid.columns == 2)
-            #expect(abs(grid.cardSize - (width - 90) / 2) < 0.001)
+            #expect(abs(grid.cardSize - (width - 40 - 16) / 2) < 0.001)
         }
         // Wide screens fit more cards, which stay near phone size.
         let wide = BeanGrid(width: 890)
@@ -213,8 +213,8 @@ final class TestStore {
     @Test func deleteAllDataLeavesNothingAndForgetsSelections() throws {
         let store = try TestStore()
         try store.addSampleData()
-        #expect(store.model.dataCounts() == DataCounts(grinders: 2, tools: 2, roasteries: 2, beans: 2, recipes: 2))
-        #expect(store.model.dataCounts().summary == "2 grinders, 2 tools, 2 roasteries, 2 beans, 2 recipes")
+        #expect(store.model.dataCounts() == DataCounts(grinders: 2, machines: 1, drippers: 1, roasteries: 2, beans: 2, recipes: 2))
+        #expect(store.model.dataCounts().summary == "2 grinders, 1 machine, 1 dripper, 2 roasteries, 2 beans, 2 recipes")
         #expect(store.model.selectedID(.grinder) != nil)
 
         #expect(store.model.deleteAllData())
@@ -359,8 +359,8 @@ final class TestStore {
     }
 
     @Test func dataCountsUseSingularForOne() {
-        let counts = DataCounts(grinders: 1, tools: 1, roasteries: 0, beans: 1, recipes: 3)
-        #expect(counts.summary == "1 grinder, 1 tool, 0 roasteries, 1 bean, 3 recipes")
+        let counts = DataCounts(grinders: 1, machines: 2, drippers: 1, roasteries: 0, beans: 1, recipes: 3)
+        #expect(counts.summary == "1 grinder, 2 machines, 1 dripper, 0 roasteries, 1 bean, 3 recipes")
         #expect(!counts.isEmpty)
     }
 }

@@ -18,4 +18,29 @@ enum BrewMode: String, CaseIterable, Codable, Identifiable {
         case .drip: return "Drip"
         }
     }
+
+    /// What the app calls this mode's brewing equipment, the `Tool` model:
+    /// an espresso machine, or a pour-over dripper.
+    var toolNoun: String {
+        switch self {
+        case .espresso: return "machine"
+        case .drip: return "dripper"
+        }
+    }
+
+    var toolPlural: String {
+        switch self {
+        case .espresso: return "machines"
+        case .drip: return "drippers"
+        }
+    }
+
+    var toolIcon: String {
+        switch self {
+        case .espresso: return "cup.and.heat.waves"
+        case .drip: return "drop"
+        }
+    }
+
+    static let grinderIcon = "aqi.medium"
 }

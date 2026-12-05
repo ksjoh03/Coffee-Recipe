@@ -39,23 +39,25 @@ struct PourDraft: Equatable {
 /// How many of each item are saved.
 struct DataCounts: Equatable {
     var grinders: Int
-    var tools: Int
+    var machines: Int
+    var drippers: Int
     var roasteries: Int
     var beans: Int
     var recipes: Int
 
     var isEmpty: Bool {
-        grinders + tools + roasteries + beans + recipes == 0
+        grinders + machines + drippers + roasteries + beans + recipes == 0
     }
 
-    /// For example "2 grinders, 1 tool, 3 roasteries, 12 beans, 1 recipe".
+    /// For example "2 grinders, 1 machine, 2 drippers, 3 roasteries, 12 beans, 1 recipe".
     var summary: String {
         func count(_ value: Int, _ singular: String, _ plural: String) -> String {
             "\(value) \(value == 1 ? singular : plural)"
         }
         return [
             count(grinders, "grinder", "grinders"),
-            count(tools, "tool", "tools"),
+            count(machines, "machine", "machines"),
+            count(drippers, "dripper", "drippers"),
             count(roasteries, "roastery", "roasteries"),
             count(beans, "bean", "beans"),
             count(recipes, "recipe", "recipes")
@@ -487,9 +489,14 @@ final class CoffeeModel {
         func count<T: PersistentModel>(_ type: T.Type) -> Int {
             (try? context.fetchCount(FetchDescriptor<T>())) ?? 0
         }
+        func tools(_ mode: BrewMode) -> Int {
+            let raw = mode.rawValue
+            return (try? context.fetchCount(FetchDescriptor<Tool>(predicate: #Predicate { $0.modeRaw == raw }))) ?? 0
+        }
         return DataCounts(
             grinders: count(Grinder.self),
-            tools: count(Tool.self),
+            machines: tools(.espresso),
+            drippers: tools(.drip),
             roasteries: count(Roastery.self),
             beans: count(Bean.self),
             recipes: count(Recipe.self)

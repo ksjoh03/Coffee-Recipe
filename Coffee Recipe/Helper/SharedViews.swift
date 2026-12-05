@@ -13,15 +13,13 @@ extension Color {
 }
 
 extension View {
-    /// The rounded text box style used by every text field.
+    /// The filled text field style used by every text field.
     func textBox() -> some View {
         self
-            .font(.mainText)
-            .padding(10)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color("Gray Text Box"))
-            )
+            .font(.body)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// Shows an alert when a change could not be saved.
@@ -55,20 +53,18 @@ struct EditTarget<Item>: Identifiable {
 
 /// The close button and title at the top of a sheet.
 struct SheetHeader: View {
-    @Environment(\.dismiss) private var dismiss
     let title: String
 
     var body: some View {
         HStack {
-            closeButton
+            SheetCloseButton()
                 .frame(width: 44, height: 44)
-                .accessibilityLabel("Close")
 
             Spacer()
 
             Text(title)
                 .foregroundStyle(.primary)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.headline)
                 .padding(.trailing, 44)
 
             Spacer()
@@ -76,50 +72,65 @@ struct SheetHeader: View {
         .padding(16)
         .padding(.bottom, 20)
     }
+}
 
-    /// The system glass close button on iOS 26 and later; the original gray circle before that.
-    @ViewBuilder
-    private var closeButton: some View {
-        if #available(iOS 26.0, *) {
-            Button(role: .close) {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 32, height: 32)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-        } else {
-            Button {
-                dismiss()
-            } label: {
-                ZStack {
-                    Circle()
-                        .frame(width: 44)
-                        .foregroundStyle(Color("Gray Sheet Button"))
-                    Image("Xmark")
+/// Closes the sheet: the system glass button on iOS 26 and later; the original gray circle before that.
+struct SheetCloseButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if #available(iOS 26.0, *) {
+                Button(role: .close) {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+            } else {
+                Button {
+                    dismiss()
+                } label: {
+                    ZStack {
+                        Circle()
+                            .frame(width: 44)
+                            .foregroundStyle(Color("Gray Sheet Button"))
+                        Image("Xmark")
+                    }
                 }
             }
         }
+        .accessibilityLabel("Close")
+        .accessibilityIdentifier("close-sheet") // Tests: iOS adds its own "Close" to an active search bar.
     }
 }
 
-/// A settings row with a title and the drill-in arrow.
-struct DrillInRow: View {
-    let title: String
-    var color: Color = .primary
+/// Closes a sheet from its navigation bar. The bar draws the glass on iOS 26 and later.
+struct ToolbarCloseButton: View {
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        HStack {
-            Text(title)
-                .font(.smallHeading)
-                .foregroundStyle(color)
-            Spacer()
-            Image("Drill-in")
+        Group {
+            if #available(iOS 26.0, *) {
+                Button(role: .close) {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+            } else {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                }
+            }
         }
-        .contentShape(Rectangle())
-        .padding(.bottom, 20)
+        .accessibilityLabel("Close")
+        .accessibilityIdentifier("close-sheet") // Tests: iOS adds its own "Close" to an active search bar.
     }
 }
 

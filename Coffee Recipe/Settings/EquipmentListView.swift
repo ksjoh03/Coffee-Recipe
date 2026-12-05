@@ -2,7 +2,7 @@
 //  EquipmentListView.swift
 //  Coffee Recipe
 //
-//  The grinder and tool lists. Both work the same way.
+//  The grinder, machine and dripper lists. They all work the same way.
 //
 
 import SwiftUI
@@ -23,6 +23,8 @@ struct GrinderView: View {
         EquipmentListView(
             title: "\(mode.title) Grinders",
             noun: "grinder",
+            plural: "grinders",
+            icon: BrewMode.grinderIcon,
             kind: .grinder,
             mode: mode,
             items: grinders,
@@ -32,6 +34,7 @@ struct GrinderView: View {
     }
 }
 
+/// Espresso machines or drippers. Saved as `Tool`.
 struct ToolView: View {
     @Environment(CoffeeModel.self) private var model
     @Query private var tools: [Tool]
@@ -45,8 +48,10 @@ struct ToolView: View {
 
     var body: some View {
         EquipmentListView(
-            title: "\(mode.title) Tools",
-            noun: "tool",
+            title: mode == .espresso ? "Espresso Machines" : "Drippers",
+            noun: mode.toolNoun,
+            plural: mode.toolPlural,
+            icon: mode.toolIcon,
             kind: .tool,
             mode: mode,
             items: tools,
@@ -63,6 +68,8 @@ private struct EquipmentListView<Item: NamedModel>: View {
 
     let title: String
     let noun: String
+    let plural: String
+    let icon: String
     let kind: SelectionKind
     let mode: BrewMode
     let items: [Item]
@@ -75,62 +82,51 @@ private struct EquipmentListView<Item: NamedModel>: View {
     var body: some View {
         let current = model.current(kind, in: items, mode: mode)
 
-        ZStack {
-            VStack {
-                SheetHeader(title: title)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Divider()
-                    HStack {
-                        Button("+ Add new \(noun)") {
+        NavigationStack {
+            List {
+                if !items.isEmpty {
+                    Section {
+                        ForEach(items) { item in
+                            row(item, isCurrent: item.uuid == current?.uuid, current: current)
+                        }
+                    } footer: {
+                        Text("Tap one to switch to it. Each bean keeps a recipe for every grinder and \(mode.toolNoun) you use it with.")
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if items.isEmpty {
+                    ContentUnavailableView {
+                        Label("No \(plural) yet", systemImage: icon)
+                    } actions: {
+                        Button("Add \(noun.capitalized)") {
                             editor = EditTarget(item: nil)
                         }
-                        .font(.smallHeading)
-                        Spacer()
+                        .buttonStyle(.borderedProminent)
                     }
-                    .padding(.vertical, 17)
-                    Divider()
-
-                    List {
-                        ForEach(items) { item in
-                            HStack {
-                                Text(item.name)
-                                    .foregroundStyle(.primary)
-                                    .font(.bigHeading)
-                                    .padding(.vertical, 15)
-                                Spacer()
-                                if item.uuid == current?.uuid {
-                                    Image(systemName: "checkmark")
-                                        .padding(.trailing, 10)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                            .swipeActions(allowsFullSwipe: false) {
-                                Button("Delete") {
-                                    delete(item, current: current)
-                                }
-                                .tint(.red)
-                            }
-                            .onTapGesture {
-                                model.select(kind, item.uuid, mode: mode)
-                                dismiss()
-                            }
-                            .onLongPressGesture {
-                                editor = EditTarget(item: item)
-                            }
-                        }
-                        .listRowInsets(EdgeInsets())
-                    }
-                    .listStyle(.plain)
                 }
-                .padding(.horizontal, 30)
             }
-
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    ToolbarCloseButton()
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editor = EditTarget(item: nil)
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add \(noun)")
+                }
+            }
         }
         .noticeAlert($notice)
         .sheet(item: $editor) { target in
             EditNameView(
-                title: target.item == nil ? "Add \(noun.capitalized)" : "Edit \(noun.capitalized)",
+                title: target.item == nil ? "Add \(noun.capitalized)" : "Rename \(noun.capitalized)",
                 placeholder: "\(noun.capitalized) name",
                 initialName: target.item?.name ?? "",
                 limit: 60,
@@ -145,6 +141,49 @@ private struct EquipmentListView<Item: NamedModel>: View {
             )
             .presentationDetents([.fraction(0.2)])
             .saveErrorAlert()
+        }
+    }
+
+    /// A name with how many recipes use it, and a check on the current one.
+    private func row(_ item: Item, isCurrent: Bool, current: Item?) -> some View {
+        let count = recipeCount(item)
+        return Button {
+            model.select(kind, item.uuid, mode: mode)
+            dismiss()
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    // Explicit label colors: inside a button, .primary would turn into the tint.
+                    Text(item.name)
+                        .foregroundStyle(Color(.label))
+                    Text(count == 0 ? "No recipes yet" : "\(count) \(count == 1 ? "recipe" : "recipes")")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                }
+                Spacer()
+                if isCurrent {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Delete") {
+                delete(item, current: current)
+            }
+            .tint(.red)
+        }
+        .contextMenu {
+            Button("Rename", systemImage: "pencil") {
+                editor = EditTarget(item: item)
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                delete(item, current: current)
+            }
         }
     }
 

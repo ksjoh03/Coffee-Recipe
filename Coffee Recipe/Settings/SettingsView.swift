@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var isExporting = false
     @State private var showDeleteAll = false
 
-    /// Which grinder or tool list is open.
+    /// Which grinder, machine or dripper list is open.
     private struct EquipmentList: Identifiable {
         let kind: SelectionKind
         let mode: BrewMode
@@ -25,69 +25,58 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Settings")
-                    .font(.screenHeading)
-                    .foregroundStyle(.primary)
-                    .padding(.bottom, 20)
-
-                Divider()
-                    .padding(.bottom, 20)
-
+        NavigationStack {
+            List {
                 ForEach(BrewMode.allCases) { mode in
-                    Button {
-                        equipment = EquipmentList(kind: .grinder, mode: mode)
-                    } label: {
-                        DrillInRow(title: "\(mode.title) grinders")
+                    Section {
+                        row("Grinders", icon: BrewMode.grinderIcon, accessibilityLabel: "\(mode.title) grinders") {
+                            equipment = EquipmentList(kind: .grinder, mode: mode)
+                        }
+                        // "Drippers" alone, since "drip drippers" says the same thing twice.
+                        row(mode.toolPlural.capitalized, icon: mode.toolIcon,
+                            accessibilityLabel: mode == .espresso ? "Espresso machines" : "Drippers") {
+                            equipment = EquipmentList(kind: .tool, mode: mode)
+                        }
+                    } header: {
+                        Text(mode.title)
                     }
+                }
 
-                    Divider()
-                        .padding(.bottom, 20)
-
-                    Button {
-                        equipment = EquipmentList(kind: .tool, mode: mode)
+                Section {
+                    LabeledContent {
+                        Text(syncTitle)
                     } label: {
-                        DrillInRow(title: "\(mode.title) tools")
+                        Label("iCloud sync", systemImage: "icloud")
                     }
-
-                    Divider()
-                        .padding(.bottom, 20)
+                } footer: {
+                    if let detail = syncDetail {
+                        Text(detail)
+                    }
                 }
 
-                syncRow
-
-                Divider()
-                    .padding(.bottom, 20)
-
-                Button {
-                    export()
-                } label: {
-                    DrillInRow(title: "Export backup")
-                }
-                .disabled(isExporting)
-
-                Divider()
-                    .padding(.bottom, 20)
-
-                Button {
-                    showImport = true
-                } label: {
-                    DrillInRow(title: "Import backup")
+                Section {
+                    row("Export backup", icon: "square.and.arrow.up", showsChevron: false) {
+                        export()
+                    }
+                    .disabled(isExporting)
+                    row("Import backup", icon: "square.and.arrow.down", showsChevron: false) {
+                        showImport = true
+                    }
+                } header: {
+                    Text("Backup")
                 }
 
-                Divider()
-                    .padding(.bottom, 20)
-
-                Button {
-                    showDeleteAll = true
-                } label: {
-                    DrillInRow(title: "Delete all data", color: .red)
+                Section {
+                    Button(role: .destructive) {
+                        showDeleteAll = true
+                    } label: {
+                        Label("Delete all data", systemImage: "trash")
+                            .foregroundStyle(.red)
+                    }
                 }
-
-                Divider()
             }
-            .padding(30)
+            .listStyle(.insetGrouped)
+            .navigationTitle("Settings")
         }
         .sheet(item: $equipment) { list in
             Group {
@@ -110,24 +99,27 @@ struct SettingsView: View {
         }
     }
 
-    private var syncRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// A tappable row with an icon, and an arrow when it opens a list.
+    private func row(_ title: String, icon: String, showsChevron: Bool = true, accessibilityLabel: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack {
-                Text("iCloud sync")
-                    .font(.smallHeading)
-                    .foregroundStyle(.primary)
+                // Explicit label colors: inside a button, .primary would turn into the tint.
+                Label {
+                    Text(title).foregroundStyle(Color(.label))
+                } icon: {
+                    Image(systemName: icon)
+                }
                 Spacer()
-                Text(syncTitle)
-                    .font(.mainText)
-                    .foregroundStyle(Color.hintGray)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color(.tertiaryLabel))
+                        .accessibilityHidden(true)
+                }
             }
-            if let detail = syncDetail {
-                Text(detail)
-                    .font(.featuredText)
-                    .foregroundStyle(Color.hintGray)
-            }
+            .contentShape(Rectangle())
         }
-        .padding(.bottom, 20)
+        .accessibilityLabel(accessibilityLabel ?? title)
     }
 
     private var syncTitle: String {

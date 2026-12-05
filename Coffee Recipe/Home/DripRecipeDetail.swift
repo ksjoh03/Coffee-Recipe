@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// One drip step: its water, the running total, and its time.
+/// One drip step: its water, the running total, and its time. Green while running, gray when done.
 struct DripRecipeDetail: View {
 
     let title: String
@@ -20,57 +20,37 @@ struct DripRecipeDetail: View {
     private var color: Color {
         switch state {
         case 1: return .green
-        case 2: return .gray
+        case 2: return .secondary
         default: return .primary
         }
     }
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.bigHeading)
-                    .foregroundStyle(color)
-                    .padding(.bottom, 10)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(alignment: .bottom, spacing: 0) {
-                    Text("+")
-                        .font(.system(size: 10))
-                        .foregroundStyle(color)
-                        .padding(.bottom, 7)
+            Text("+\(NumberText.format(grams))g")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
 
-                    Text("\(NumberText.format(grams))g")
-                        .font(.bigHeading)
-                        .foregroundStyle(color)
-                        .padding(.trailing, 10)
-                        .padding(.bottom, 4)
+            Text("\(NumberText.format(total))g")
+                .font(.headline)
+                .foregroundStyle(color)
+                .monospacedDigit()
+                .frame(minWidth: 56, alignment: .trailing)
 
-                    Text("=")
-                        .font(.system(size: 10))
-                        .foregroundStyle(color)
-                        .padding(.bottom, 7)
-                        .padding(.trailing, 2)
-
-                    Text("\(NumberText.format(total))g")
-                        .font(.infoText)
-                        .foregroundStyle(color)
-                }
-            }
-            .frame(width: 200, alignment: .leading)
-            .padding(.trailing, 30)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Time")
-                    .font(.bigHeading)
-                    .foregroundStyle(color)
-                    .padding(.bottom, 10)
-
-                Text("\(seconds)s")
-                    .font(.infoText)
-                    .foregroundStyle(color)
-            }
+            Text("\(seconds)s")
+                .font(.headline)
+                .foregroundStyle(color)
+                .monospacedDigit()
+                .frame(minWidth: 44, alignment: .trailing)
         }
-        .padding(.bottom, 35)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
     }
 }
 
