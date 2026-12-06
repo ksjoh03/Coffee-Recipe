@@ -82,6 +82,35 @@ final class CoffeeRecipeUITests: XCTestCase {
         done.tap()
     }
 
+    /// Closes the keyboard if it's up, with its Done button or Return. On a short screen,
+    /// like the iPhone Duo's outer one, the keyboard and its suggestions can swallow the next tap.
+    private func dismissKeyboard(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return }
+        // Done first: Return would add a line to a multi-line field like Notes.
+        if app.buttons["Done"].exists {
+            app.buttons["Done"].tap()
+        } else if keyboard.buttons["Return"].exists {
+            app.typeText("\n")
+        }
+        _ = keyboard.waitForNonExistence(timeout: 3)
+    }
+
+    /// Taps a form's Add or Save button, closing the keyboard first.
+    private func submit(_ app: XCUIApplication, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        dismissKeyboard(app)
+        let button = app.buttons[name]
+        wait(button, file: file, line: line)
+        button.tap()
+    }
+
+    /// A tab: in the tab bar on most phones, or down the side on the iPhone Duo's outer screen.
+    private func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        let inTabBar = app.tabBars.buttons[name]
+        if inTabBar.exists { return inTabBar }
+        return app.buttons.matching(NSPredicate(format: "label == %@ AND identifier IN %@", name, ["house", "gear"])).firstMatch
+    }
+
     /// Swipes the whole list row, so a short label isn't read as a tap.
     private func swipeRow(_ app: XCUIApplication, _ name: String) {
         let cell = app.cells.containing(.staticText, identifier: name).firstMatch
@@ -97,8 +126,9 @@ final class CoffeeRecipeUITests: XCTestCase {
         if !roastery.isEmpty {
             type(app, "Roastery", roastery)
         }
+        dismissKeyboard(app)
         app.buttons["color-\(color)"].tap()
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts[name])
     }
 
@@ -116,7 +146,7 @@ final class CoffeeRecipeUITests: XCTestCase {
             XCTAssertFalse(app.textFields["Grinder Name"].exists)
         }
         type(app, "\(noun.capitalized) Name", tool)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.buttons["Add Recipe"])
     }
 
@@ -137,7 +167,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         let roastToggle = app.switches["Roast date"]
         wait(roastToggle)
         roastToggle.switches.firstMatch.exists ? roastToggle.switches.firstMatch.tap() : roastToggle.tap()
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["Hair Bender"])
         XCTAssertTrue(app.staticTexts["Stumptown"].exists)
         wait(app.staticTexts["Roasted today"])
@@ -154,7 +184,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         closeKeyboard(app)
         type(app, "Notes", "Grind finer if sour")
         closeKeyboard(app)
-        app.buttons["Add"].tap()
+        submit(app, "Add")
 
         wait(app.staticTexts["18g"])
         XCTAssertTrue(app.staticTexts["12"].exists)
@@ -189,7 +219,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         type(app, "1st Pour", "100")
         type(app, "1st Pour time", "2")
         closeKeyboard(app)
-        app.buttons["Add"].tap()
+        submit(app, "Add")
 
         wait(app.staticTexts["15g"])
         XCTAssertTrue(app.staticTexts["1:8.7"].exists)
@@ -232,7 +262,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(suggestion)
         suggestion.tap()
         app.buttons["color-Grass"].tap()
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["Holler Mountain"])
         addBean(app, "Kenya AA", color: "Lemon")
         XCTAssertEqual(app.staticTexts.matching(identifier: "Stumptown").count, 2)
@@ -276,13 +306,13 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertTrue(app.images["Pinned"].waitForNonExistence(timeout: 3))
 
         // Settings has one grinder list for both modes. A grinder in use can't be deleted; an unused one can.
-        app.tabBars.buttons["Settings"].tap()
+        tab(app, "Settings").tap()
         app.buttons["Grinders"].tap()
         wait(app.buttons["Add grinder"])
         XCTAssertTrue(app.cells.staticTexts["2 recipes \u{00B7} In use for espresso and drip"].exists)
         app.buttons["Add grinder"].tap()
         type(app, "Grinder name", "Ode")
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         // Added from Settings, it isn't used by either mode yet.
         wait(app.cells.staticTexts["No recipes yet"])
         swipeRow(app, "Ode")
@@ -324,7 +354,7 @@ final class CoffeeRecipeUITests: XCTestCase {
 
     /// Picks °C or °F in Settings.
     private func setTemperatureUnit(_ app: XCUIApplication, fahrenheit: Bool) {
-        app.tabBars.buttons["Settings"].tap()
+        tab(app, "Settings").tap()
         let names = fahrenheit ? ["Fahrenheit", "°F"] : ["Celsius", "°C"]
         let segment = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         wait(segment)
@@ -350,24 +380,65 @@ final class CoffeeRecipeUITests: XCTestCase {
         type(app, "1st Pour", "100")
         type(app, "1st Pour time", "2")
         closeKeyboard(app)
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["15g"])
     }
 
     // MARK: - Temperature unit
 
+    /// The °C/°F row fits on any phone: run it on the smallest (iPhone SE) and a large one.
+    /// The switch narrows on small screens instead of cutting off the label or wrapping.
+    func testTemperatureRowFitsOnOneLine() throws {
+        let app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        tab(app, "Settings").tap()
+
+        let label = app.staticTexts["Water temperature"]
+        let celsius = app.buttons.matching(NSPredicate(format: "label IN %@", ["Celsius", "°C"])).firstMatch
+        let fahrenheit = app.buttons.matching(NSPredicate(format: "label IN %@", ["Fahrenheit", "°F"])).firstMatch
+        wait(label)
+        wait(celsius)
+
+        // The switch sits beside the label, not under it or on top of it.
+        XCTAssertEqual(label.frame.midY, celsius.frame.midY, accuracy: 6, "The switch moved under the label")
+        XCTAssertLessThanOrEqual(label.frame.maxX, celsius.frame.minX, "The switch covers the label")
+        XCTAssertLessThanOrEqual(fahrenheit.frame.maxX, app.windows.firstMatch.frame.maxX, "The switch runs off the screen")
+
+        // The label isn't cut short ("Water tempera…").
+        let fullWidth = ("Water temperature" as NSString)
+            .size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .body)]).width
+        XCTAssertGreaterThanOrEqual(label.frame.width, fullWidth - 1, "The label is cut off")
+
+        // Each unit is still an easy target.
+        XCTAssertGreaterThanOrEqual(celsius.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(fahrenheit.frame.width, 44)
+
+        // The row is the same height as the others.
+        let row = app.cells.containing(.staticText, identifier: "Water temperature").firstMatch
+        let otherRow = app.cells.containing(.staticText, identifier: "iCloud sync").firstMatch
+        wait(row)
+        wait(otherRow)
+        XCTAssertEqual(row.frame.height, otherRow.frame.height, accuracy: 1, "The row is taller than the others")
+
+        // And it still switches.
+        fahrenheit.tap()
+        XCTAssertTrue(fahrenheit.isSelected)
+        celsius.tap()
+        XCTAssertTrue(celsius.isSelected)
+    }
+
     func testTemperatureUnitSwitch() throws {
         var app = launch(reset: true)
         wait(app.staticTexts["Brew your first cup"])
         setTemperatureUnit(app, fahrenheit: false)
-        app.tabBars.buttons["Home"].tap()
+        tab(app, "Home").tap()
         addDripRecipe(app, bean: "Geometry")
         wait(app.staticTexts["93°C"])
         app.buttons["close-sheet"].tap()
 
         // In Fahrenheit, the recipe and the form both convert.
         setTemperatureUnit(app, fahrenheit: true)
-        app.tabBars.buttons["Home"].tap()
+        tab(app, "Home").tap()
         app.staticTexts["Geometry"].tap()
         wait(app.staticTexts["199.4°F"])
         app.buttons["Edit"].tap()
@@ -376,7 +447,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertEqual(temperature.value as? String, "199.4")
         XCTAssertTrue(app.staticTexts["°F"].exists)
         // Saving without touching it keeps exactly 93°C.
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.staticTexts["199.4°F"])
         app.buttons["close-sheet"].tap()
 
@@ -385,12 +456,12 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Edit"].tap()
         replace(app, "Water Temperature", with: "212")
         closeKeyboard(app)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.staticTexts["212°F"])
         app.buttons["close-sheet"].tap()
 
         setTemperatureUnit(app, fahrenheit: false)
-        app.tabBars.buttons["Home"].tap()
+        tab(app, "Home").tap()
         app.staticTexts["Geometry"].tap()
         wait(app.staticTexts["100°C"])
         app.buttons["close-sheet"].tap()
@@ -449,7 +520,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Edit"].tap()
         replace(app, "Beans", with: "16")
         closeKeyboard(app)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.staticTexts["16g"])
 
         // Deleting asks first, then the bean has no drip recipe.
@@ -489,7 +560,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         type(app, "1st Pour", "100")
         type(app, "1st Pour time", "2")
         closeKeyboard(app)
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.buttons["Start"])
 
         // Cancel during a pour goes back to the recipe.
@@ -509,7 +580,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Edit"].tap()
         replace(app, "Bloom time", with: "2")
         closeKeyboard(app)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.buttons["Start"])
         app.buttons["Start"].tap()
         wait(bloom)
@@ -547,7 +618,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         type(app, "Bean name", "Kenya")
         type(app, "Roastery", "sey")
         app.buttons["color-Lemon"].tap()
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["You already have a bean with this name from this roastery. Please choose a different name."])
         app.buttons["close-sheet"].tap()
         XCTAssertEqual(app.staticTexts.matching(identifier: "Kenya").count, 1)
@@ -560,7 +631,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         replace(app, "Bean name", with: "Kenya AA")
         // Return closes the keyboard and its autocorrect suggestion, which can swallow the Save tap.
         field(app, "Bean name").typeText("\n")
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.staticTexts["Kenya AA"])
         XCTAssertFalse(app.staticTexts["Kenya"].exists)
 
@@ -584,19 +655,19 @@ final class CoffeeRecipeUITests: XCTestCase {
     func testDripperListAddsRenamesAndRefusesDuplicates() throws {
         let app = launch(reset: true)
         wait(app.staticTexts["Brew your first cup"])
-        app.tabBars.buttons["Settings"].tap()
+        tab(app, "Settings").tap()
         app.buttons["Drippers"].tap()
         wait(app.staticTexts["No drippers yet"])
         app.buttons["Add Dripper"].tap()
         type(app, "Dripper name", "V60")
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.cells.staticTexts["V60"])
         XCTAssertTrue(app.cells.staticTexts["No recipes yet"].exists)
 
         // The same name, with spaces around it, is refused.
         app.buttons["Add dripper"].tap()
         type(app, "Dripper name", " V60 ")
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["You already have a dripper with this name. Please choose a different name."])
         app.buttons["close-sheet"].firstMatch.tap()
         XCTAssertEqual(app.cells.staticTexts.matching(identifier: "V60").count, 1)
@@ -607,7 +678,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(rename)
         rename.tap()
         replace(app, "Dripper name", with: "Hario V60")
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.cells.staticTexts["Hario V60"])
 
         // The only dripper is the current one, so it can't be deleted.
@@ -624,10 +695,10 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(app.staticTexts["Brew your first cup"])
         addBean(app, "Hair Bender", roastery: "Stumptown", color: "Dark Red")
 
-        app.tabBars.buttons["Settings"].tap()
+        tab(app, "Settings").tap()
         let row = app.buttons["Delete all data"]
         // The list only builds rows near the screen, so scroll before looking for it.
-        wait(app.tabBars.buttons["Settings"])
+        wait(tab(app, "Settings"))
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 6 {
@@ -673,7 +744,7 @@ final class CoffeeRecipeUITests: XCTestCase {
 
         // The sheet closes and the app starts fresh.
         XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
-        app.tabBars.buttons["Home"].tap()
+        tab(app, "Home").tap()
         wait(app.staticTexts["Brew your first cup"])
         XCTAssertFalse(app.staticTexts["Hair Bender"].exists)
 
@@ -704,7 +775,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         type(app, "Roastery", "Stumptown")
         app.buttons["color-Dark Red"].tap()
         snap("02 Add bean")
-        app.buttons["Add"].tap()
+        submit(app, "Add")
         wait(app.staticTexts["Hair Bender"])
         app.staticTexts["Hair Bender"].tap()
         wait(app.staticTexts["Add your grinder and espresso machine"])
@@ -726,7 +797,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Edit Bean"].tap()
         wait(app.buttons["color-Dark Red"])
         snap("07 Edit bean")
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         sleep(1)
 
         app.staticTexts["Bean 1"].tap()
@@ -738,11 +809,11 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.textFields["Beans"].tap()
         snap("10 Keyboard with Done")
         closeKeyboard(app)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.buttons["Edit"])
         app.buttons["close-sheet"].tap()
 
-        app.tabBars.buttons["Settings"].tap()
+        tab(app, "Settings").tap()
         wait(app.buttons["Export backup"])
         snap("11 Settings")
         app.buttons["Grinders"].tap()
@@ -760,7 +831,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         snap("13b Dripper list")
         app.buttons["close-sheet"].tap()
 
-        app.tabBars.buttons["Home"].tap()
+        tab(app, "Home").tap()
         search(app, "Drip Roastery 01")
         wait(app.staticTexts["Bean 5"])
         app.staticTexts["Bean 1"].tap()
@@ -799,7 +870,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         beans.tap()
         beans.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "19")
         closeKeyboard(app)
-        app.buttons["Save"].tap()
+        submit(app, "Save")
         wait(app.staticTexts["19g"])
 
         // Switch to drip and back inside the bean.
