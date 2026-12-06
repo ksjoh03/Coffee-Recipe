@@ -23,6 +23,12 @@ struct BackupFile: Codable, Equatable {
     /// Beans that don't name a roastery. Missing in version 1 files.
     var beansWithoutRoastery: [Bean]? = nil
 
+    /// Whether any bean in the file has a recipe.
+    var hasRecipes: Bool {
+        let beans = roasteries.flatMap(\.beans) + (beansWithoutRoastery ?? [])
+        return beans.contains { !$0.recipes.isEmpty }
+    }
+
     struct Settings: Codable, Equatable {
         var currentMode: String
         var selections: [Selection]

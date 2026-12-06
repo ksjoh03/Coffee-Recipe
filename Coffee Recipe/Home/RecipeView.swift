@@ -8,6 +8,7 @@
 import SwiftUI
 import SwiftData
 import UIKit
+import TipKit
 
 /// A bean's recipe, with a switch between espresso and drip.
 struct RecipeView: View {
@@ -17,6 +18,10 @@ struct RecipeView: View {
 
     let bean: Bean
     @State private var mode: BrewMode
+    /// Kept here, not in the mode's view, so switching modes doesn't start the tips over.
+    @State private var tips = AppTips.beanPageTips()
+    @AppStorage(AppTips.generationKey, store: .standard) private var tipsGeneration = 0
+    @AppStorage(AppTips.skippedGenerationKey, store: .standard) private var skippedTipsGeneration = -1
 
     init(bean: Bean, startMode: BrewMode) {
         self.bean = bean
@@ -27,11 +32,12 @@ struct RecipeView: View {
         // The bean can be deleted while this is open, by an import or a sync merge.
         if bean.isAlive {
             // Each mode has its own grinders and tools, so switching rebuilds the content.
-            RecipeModeView(bean: bean, mode: $mode)
+            RecipeModeView(bean: bean, mode: $mode, tips: tipsGeneration == skippedTipsGeneration ? nil : tips)
                 .id(mode)
                 .onChange(of: mode) { _, newMode in
                     // The next bean opens in the mode used last.
                     model.currentMode = newMode
+                    BrewMethodTip().invalidate(reason: .actionPerformed)
                 }
         } else {
             Color.clear.onAppear { dismiss() }
@@ -46,6 +52,8 @@ private struct RecipeModeView: View {
 
     let bean: Bean
     @Binding var mode: BrewMode
+    /// Nil when the tips were skipped, after an import or a sync.
+    let tips: TipGroup?
 
     @Query private var grinders: [Grinder]
     @Query private var tools: [Tool]
@@ -65,9 +73,10 @@ private struct RecipeModeView: View {
         case finished
     }
 
-    init(bean: Bean, mode: Binding<BrewMode>) {
+    init(bean: Bean, mode: Binding<BrewMode>, tips: TipGroup?) {
         self.bean = bean
         _mode = mode
+        self.tips = tips
         let raw = mode.wrappedValue.rawValue
         // Grinders are shared by both modes; machines and drippers belong to one.
         _grinders = Query(sort: \Grinder.name)
@@ -105,6 +114,15 @@ private struct RecipeModeView: View {
                         .pickerStyle(.segmented)
                         .disabled(phase != .idle)
 
+                        // The bean page's tips are inline, not popovers: iOS put a popover above
+                        // the switch, over the bean's name, and skipped one that came due while
+                        // a sheet was closing.
+                        if let tip = tips?.currentTip as? BrewMethodTip {
+                            TipView(tip, arrowEdge: .top)
+                                .tipBackground(Color(.secondarySystemGroupedBackground))
+                                .padding(.top, -10)
+                        }
+
                         if grinders.isEmpty || tools.isEmpty {
                             EquipmentSetupView(
                                 mode: mode,
@@ -116,6 +134,12 @@ private struct RecipeModeView: View {
                             .id(mode)
                         } else {
                             equipmentChips
+
+                            if let tip = tips?.currentTip as? EquipmentTip {
+                                TipView(tip, arrowEdge: .top)
+                                    .tipBackground(Color(.secondarySystemGroupedBackground))
+                                    .padding(.top, -10)
+                            }
 
                             if let recipe {
                                 recipeDetails(recipe)
@@ -206,7 +230,10 @@ private struct RecipeModeView: View {
     }
 
     private func chip(icon: String, name: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            EquipmentTip().invalidate(reason: .actionPerformed)
+            action()
+        } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.footnote)
@@ -354,10 +381,17 @@ private struct RecipeModeView: View {
                 )
             }
 
+            if phase == .idle, let tip = tips?.currentTip as? StartTimerTip {
+                TipView(tip, arrowEdge: .bottom)
+                    .tipBackground(Color(.systemGroupedBackground))
+                    .padding(.top, 12)
+            }
+
             // A full-width button, easy to hit with a kettle in the other hand.
             Group {
                 if phase == .idle {
                     Button {
+                        StartTimerTip().invalidate(reason: .actionPerformed)
                         BrewFeedback.prepare()
                         phase = .prompt(0)
                     } label: {
@@ -462,7 +496,12 @@ private struct RecipeModeView: View {
     private func finishStep(_ index: Int) {
         BrewFeedback.stepEnded()
         let next = index + 1
-        phase = steps.indices.contains(next) ? .prompt(next) : .finished
+        if steps.indices.contains(next) {
+            phase = .prompt(next)
+        } else {
+            phase = .finished
+            model.finishedBrew()
+        }
         BrewFeedback.prepare()
     }
 }
