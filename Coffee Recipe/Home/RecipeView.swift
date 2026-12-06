@@ -54,6 +54,8 @@ private struct RecipeModeView: View {
     @Binding var mode: BrewMode
     /// Nil when the tips were skipped, after an import or a sync.
     let tips: TipGroup?
+    /// Read so the Temp tile redraws when the unit changes in Settings.
+    @AppStorage(TemperatureText.unitKey, store: .standard) private var temperatureUnit = ""
 
     @Query private var grinders: [Grinder]
     @Query private var tools: [Tool]
@@ -61,17 +63,9 @@ private struct RecipeModeView: View {
     @State private var editor: EditTarget<Recipe>?
     @State private var showGrinders = false
     @State private var showTools = false
-    @State private var phase: TimerPhase = .idle
+    @State private var phase: BrewPhase = .idle
     /// Seconds left in the running step.
     @State private var remaining = 0
-
-    enum TimerPhase: Equatable {
-        case idle
-        /// Waiting for a tap to start this step.
-        case prompt(Int)
-        case running(Int, end: Date)
-        case finished
-    }
 
     init(bean: Bean, mode: Binding<BrewMode>, tips: TipGroup?) {
         self.bean = bean
@@ -195,8 +189,8 @@ private struct RecipeModeView: View {
         .task(id: phase) {
             guard case .running(let index, let end) = phase else { return }
             while !Task.isCancelled {
-                let left = Int(ceil(end.timeIntervalSinceNow))
-                if left <= 0 {
+                let left = BrewPhase.secondsLeft(until: end)
+                if left == 0 {
                     finishStep(index)
                     return
                 }
@@ -299,6 +293,7 @@ private struct RecipeModeView: View {
                     tile("Water", "\(NumberText.format(water))g")
                 }
                 if let celsius = recipe.waterTemperatureCelsius {
+                    let _ = temperatureUnit
                     tile("Temp", TemperatureText.format(celsius: celsius))
                 }
             }
@@ -440,10 +435,10 @@ private struct RecipeModeView: View {
             let step = steps[active.index]
             // One view for waiting and pouring, so the ring carries on between them.
             BrewTimerView(
-                stepName: step.promptName.prefix(1).uppercased() + step.promptName.dropFirst(),
+                stepName: step.timerName,
                 stepNumber: active.index + 1,
                 stepCount: steps.count,
-                before: steps.prefix(active.index).reduce(0) { $0 + $1.grams },
+                before: BrewPhase.grams(before: active.index, in: steps),
                 grams: step.grams,
                 seconds: step.seconds,
                 recipeTotal: steps.reduce(0) { $0 + $1.grams },
@@ -466,16 +461,7 @@ private struct RecipeModeView: View {
 
     /// 0 = not started, 1 = running, 2 = done.
     private func state(for index: Int) -> Int {
-        switch phase {
-        case .idle:
-            return 0
-        case .prompt(let current):
-            return index < current ? 2 : 0
-        case .running(let current, _):
-            return index < current ? 2 : (index == current ? 1 : 0)
-        case .finished:
-            return 2
-        }
+        phase.state(of: index)
     }
 
     private func secondsShown(for index: Int, step: PourStep) -> Int {
@@ -490,16 +476,13 @@ private struct RecipeModeView: View {
         BrewFeedback.stepStarted()
         let seconds = steps[index].seconds
         remaining = seconds
-        phase = .running(index, end: Date().addingTimeInterval(TimeInterval(seconds)))
+        phase = .running(index, seconds: seconds)
     }
 
     private func finishStep(_ index: Int) {
         BrewFeedback.stepEnded()
-        let next = index + 1
-        if steps.indices.contains(next) {
-            phase = .prompt(next)
-        } else {
-            phase = .finished
+        phase = .after(step: index, stepCount: steps.count)
+        if phase == .finished {
             model.finishedBrew()
         }
         BrewFeedback.prepare()

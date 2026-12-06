@@ -306,6 +306,317 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertTrue(appeared, "The share sheet didn't appear")
     }
 
+    // MARK: - More helpers
+
+    /// Any element whose label contains this text, such as a banner read as one line.
+    private func element(_ app: XCUIApplication, containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Replaces a field's text. Taps near its end, so deleting removes what's there.
+    private func replace(_ app: XCUIApplication, _ name: String, with text: String) {
+        let element = field(app, name)
+        wait(element)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let current = element.value as? String ?? ""
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2) + text)
+    }
+
+    /// Picks °C or °F in Settings.
+    private func setTemperatureUnit(_ app: XCUIApplication, fahrenheit: Bool) {
+        app.tabBars.buttons["Settings"].tap()
+        let names = fahrenheit ? ["Fahrenheit", "°F"] : ["Celsius", "°C"]
+        let segment = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+        wait(segment)
+        segment.tap()
+        XCTAssertTrue(segment.isSelected, "\(names[0]) wasn't selected")
+    }
+
+    /// From the first-launch checklist: a bean, drip equipment, and a drip recipe with a bloom and one pour.
+    private func addDripRecipe(_ app: XCUIApplication, bean: String, temperature: String = "93", bloomSeconds: String = "2") {
+        addBean(app, bean, roastery: "Onyx", color: "Grape")
+        app.staticTexts[bean].tap()
+        wait(app.buttons["Drip"])
+        app.buttons["Drip"].tap()
+        setUpEquipment(app, mode: "drip", grinder: "C40", tool: "V60")
+        app.buttons["Add Recipe"].tap()
+        type(app, "Beans", "15")
+        type(app, "Grind level", "20")
+        if !temperature.isEmpty {
+            type(app, "Water Temperature", temperature)
+        }
+        type(app, "Bloom", "30")
+        type(app, "Bloom time", bloomSeconds)
+        type(app, "1st Pour", "100")
+        type(app, "1st Pour time", "2")
+        closeKeyboard(app)
+        app.buttons["Add"].tap()
+        wait(app.staticTexts["15g"])
+    }
+
+    // MARK: - Temperature unit
+
+    func testTemperatureUnitSwitch() throws {
+        var app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        setTemperatureUnit(app, fahrenheit: false)
+        app.tabBars.buttons["Home"].tap()
+        addDripRecipe(app, bean: "Geometry")
+        wait(app.staticTexts["93°C"])
+        app.buttons["close-sheet"].tap()
+
+        // In Fahrenheit, the recipe and the form both convert.
+        setTemperatureUnit(app, fahrenheit: true)
+        app.tabBars.buttons["Home"].tap()
+        app.staticTexts["Geometry"].tap()
+        wait(app.staticTexts["199.4°F"])
+        app.buttons["Edit"].tap()
+        let temperature = app.textFields["Water Temperature"]
+        wait(temperature)
+        XCTAssertEqual(temperature.value as? String, "199.4")
+        XCTAssertTrue(app.staticTexts["°F"].exists)
+        // Saving without touching it keeps exactly 93°C.
+        app.buttons["Save"].tap()
+        wait(app.staticTexts["199.4°F"])
+        app.buttons["close-sheet"].tap()
+
+        // A new temperature typed in Fahrenheit is saved in Celsius.
+        app.staticTexts["Geometry"].tap()
+        app.buttons["Edit"].tap()
+        replace(app, "Water Temperature", with: "212")
+        closeKeyboard(app)
+        app.buttons["Save"].tap()
+        wait(app.staticTexts["212°F"])
+        app.buttons["close-sheet"].tap()
+
+        setTemperatureUnit(app, fahrenheit: false)
+        app.tabBars.buttons["Home"].tap()
+        app.staticTexts["Geometry"].tap()
+        wait(app.staticTexts["100°C"])
+        app.buttons["close-sheet"].tap()
+
+        // The choice survives a restart.
+        app.terminate()
+        app = launch(reset: false)
+        wait(app.staticTexts["Geometry"])
+        app.staticTexts["Geometry"].tap()
+        wait(app.staticTexts["100°C"])
+    }
+
+    // MARK: - Recipe form
+
+    func testRecipeFormChecksEditsAndDeletes() throws {
+        let app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        addBean(app, "Geometry", roastery: "Onyx", color: "Grape")
+        app.staticTexts["Geometry"].tap()
+        wait(app.buttons["Drip"])
+        app.buttons["Drip"].tap()
+        setUpEquipment(app, mode: "drip", grinder: "C40", tool: "V60")
+        app.buttons["Add Recipe"].tap()
+
+        // Add stays off until the required fields are in.
+        let add = app.buttons["Add"]
+        wait(add)
+        XCTAssertFalse(add.isEnabled)
+        type(app, "Beans", "15")
+        type(app, "Grind level", "20")
+        closeKeyboard(app)
+        XCTAssertTrue(add.isEnabled)
+
+        // A pour needs both its grams and its time.
+        let message = app.staticTexts["Enter both grams and time for each pour."]
+        type(app, "Bloom", "30")
+        closeKeyboard(app)
+        wait(message)
+        XCTAssertFalse(add.isEnabled)
+        type(app, "Bloom time", "40")
+        closeKeyboard(app)
+        XCTAssertTrue(message.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(add.isEnabled)
+
+        // A pour typed in a later row, with empty rows above it, becomes the 1st pour.
+        type(app, "3rd Pour", "200")
+        type(app, "3rd Pour time", "60")
+        closeKeyboard(app)
+        add.tap()
+        wait(app.staticTexts["1st Pour"])
+        XCTAssertTrue(app.staticTexts["Bloom"].exists)
+        XCTAssertFalse(app.staticTexts["3rd Pour"].exists)
+        XCTAssertTrue(app.staticTexts["230g"].exists)
+
+        // Editing changes the recipe.
+        app.buttons["Edit"].tap()
+        replace(app, "Beans", with: "16")
+        closeKeyboard(app)
+        app.buttons["Save"].tap()
+        wait(app.staticTexts["16g"])
+
+        // Deleting asks first, then the bean has no drip recipe.
+        app.buttons["Edit"].tap()
+        let delete = app.buttons["Delete"]
+        wait(delete)
+        delete.tap()
+        let confirm = app.buttons["Delete Recipe"]
+        wait(confirm)
+        confirm.tap()
+        wait(app.buttons["Add Recipe"])
+    }
+
+    // MARK: - Timer and checklist
+
+    func testTimerCancelAndChecklistProgress() throws {
+        var app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        XCTAssertTrue(element(app, containing: "save a recipe").exists)
+
+        // The checklist moves to one line above the beans and counts each step.
+        addBean(app, "Kenya", color: "Grass")
+        wait(element(app, containing: "1 of 4"))
+        app.staticTexts["Kenya"].tap()
+        wait(app.buttons["Drip"])
+        app.buttons["Drip"].tap()
+        setUpEquipment(app, mode: "drip", grinder: "C40", tool: "V60")
+        app.buttons["close-sheet"].tap()
+        wait(element(app, containing: "2 of 4"))
+
+        app.staticTexts["Kenya"].tap()
+        app.buttons["Add Recipe"].tap()
+        type(app, "Beans", "15")
+        type(app, "Grind level", "20")
+        type(app, "Bloom", "30")
+        type(app, "Bloom time", "20")
+        type(app, "1st Pour", "100")
+        type(app, "1st Pour time", "2")
+        closeKeyboard(app)
+        app.buttons["Add"].tap()
+        wait(app.buttons["Start"])
+
+        // Cancel during a pour goes back to the recipe.
+        app.buttons["Start"].tap()
+        let bloom = app.buttons["Tap the screen to start your bloom"]
+        wait(bloom)
+        bloom.tap()
+        let cancel = app.buttons["brew-cancel"]
+        wait(cancel, 5)
+        cancel.tap()
+        wait(app.buttons["Start"])
+        app.buttons["close-sheet"].tap()
+        wait(element(app, containing: "3 of 4"))
+
+        // Shorten the bloom, then brew to the end.
+        app.staticTexts["Kenya"].tap()
+        app.buttons["Edit"].tap()
+        replace(app, "Bloom time", with: "2")
+        closeKeyboard(app)
+        app.buttons["Save"].tap()
+        wait(app.buttons["Start"])
+        app.buttons["Start"].tap()
+        wait(bloom)
+        bloom.tap()
+        let firstPour = app.buttons["Tap the screen to start your first pour"]
+        wait(firstPour, 10)
+        firstPour.tap()
+        let done = app.buttons["Your Coffee is done! Enjoy!"]
+        wait(done, 10)
+        done.tap()
+        app.buttons["close-sheet"].tap()
+
+        // The first brew finishes the checklist.
+        wait(element(app, containing: "You're all set"))
+        app.buttons["close-banner"].tap()
+        XCTAssertTrue(element(app, containing: "You're all set").waitForNonExistence(timeout: 3))
+
+        // Neither comes back after a restart.
+        app.terminate()
+        app = launch(reset: false)
+        wait(app.staticTexts["Kenya"])
+        XCTAssertFalse(element(app, containing: "Get started").exists)
+        XCTAssertFalse(element(app, containing: "You're all set").exists)
+    }
+
+    // MARK: - Beans
+
+    func testBeanDuplicateEditAndDelete() throws {
+        let app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        addBean(app, "Kenya", roastery: "Sey", color: "Grass")
+
+        // The same name from the same roastery (in any case) is refused.
+        app.buttons["Add bean"].tap()
+        type(app, "Bean name", "Kenya")
+        type(app, "Roastery", "sey")
+        app.buttons["color-Lemon"].tap()
+        app.buttons["Add"].tap()
+        wait(app.staticTexts["You already have a bean with this name from this roastery. Please choose a different name."])
+        app.buttons["close-sheet"].tap()
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Kenya").count, 1)
+
+        // Rename it from the card's menu.
+        app.staticTexts["Kenya"].press(forDuration: 1.2)
+        let edit = app.buttons["Edit Bean"]
+        wait(edit)
+        edit.tap()
+        replace(app, "Bean name", with: "Kenya AA")
+        // Return closes the keyboard and its autocorrect suggestion, which can swallow the Save tap.
+        field(app, "Bean name").typeText("\n")
+        app.buttons["Save"].tap()
+        wait(app.staticTexts["Kenya AA"])
+        XCTAssertFalse(app.staticTexts["Kenya"].exists)
+
+        // Delete asks first.
+        app.staticTexts["Kenya AA"].press(forDuration: 1.2)
+        wait(edit)
+        edit.tap()
+        let delete = app.buttons["Delete"]
+        wait(delete)
+        delete.tap()
+        let confirm = app.buttons["Yes, delete it"]
+        wait(confirm)
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Kenya AA"].waitForNonExistence(timeout: 5))
+        // With no beans left, the checklist is back.
+        wait(app.staticTexts["Brew your first cup"])
+    }
+
+    // MARK: - Equipment lists
+
+    func testDripperListAddsRenamesAndRefusesDuplicates() throws {
+        let app = launch(reset: true)
+        wait(app.staticTexts["Brew your first cup"])
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Drippers"].tap()
+        wait(app.staticTexts["No drippers yet"])
+        app.buttons["Add Dripper"].tap()
+        type(app, "Dripper name", "V60")
+        app.buttons["Add"].tap()
+        wait(app.cells.staticTexts["V60"])
+        XCTAssertTrue(app.cells.staticTexts["No recipes yet"].exists)
+
+        // The same name, with spaces around it, is refused.
+        app.buttons["Add dripper"].tap()
+        type(app, "Dripper name", " V60 ")
+        app.buttons["Add"].tap()
+        wait(app.staticTexts["You already have a dripper with this name. Please choose a different name."])
+        app.buttons["close-sheet"].firstMatch.tap()
+        XCTAssertEqual(app.cells.staticTexts.matching(identifier: "V60").count, 1)
+
+        // Rename from the row's menu.
+        app.cells.staticTexts["V60"].press(forDuration: 1.2)
+        let rename = app.buttons["Rename"]
+        wait(rename)
+        rename.tap()
+        replace(app, "Dripper name", with: "Hario V60")
+        app.buttons["Save"].tap()
+        wait(app.cells.staticTexts["Hario V60"])
+
+        // The only dripper is the current one, so it can't be deleted.
+        swipeRow(app, "Hario V60")
+        app.buttons["Delete"].tap()
+        wait(app.staticTexts["You cannot delete the current dripper.\nPlease select another dripper as your current dripper and try again."])
+        app.buttons["OK"].tap()
+    }
+
     // MARK: - Delete all data
 
     func testDeleteAllDataTakesSeveralSteps() throws {
@@ -315,12 +626,15 @@ final class CoffeeRecipeUITests: XCTestCase {
 
         app.tabBars.buttons["Settings"].tap()
         let row = app.buttons["Delete all data"]
-        wait(row)
+        // The list only builds rows near the screen, so scroll before looking for it.
+        wait(app.tabBars.buttons["Settings"])
+        let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         var tries = 0
-        while !row.isHittable && tries < 4 {
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        while !(row.exists && row.isHittable) && tries < 6 {
+            list.swipeUp(velocity: .slow)
             tries += 1
         }
+        wait(row)
         row.tap()
 
         // Step 1: the warning lists what will be deleted.

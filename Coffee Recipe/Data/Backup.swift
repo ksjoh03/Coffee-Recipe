@@ -116,6 +116,14 @@ enum BackupService {
 
     static let maximumFileSize = 50 * 1024 * 1024
 
+    /// The question before an import replaces everything.
+    static func confirmationMessage(for backup: BackupFile, cloudSyncEnabled: Bool) -> String {
+        let place = cloudSyncEnabled
+            ? "on this device and on your other devices signed in to iCloud"
+            : "on this device"
+        return "This backup has \(backup.summary). It will replace everything in Coffee Recipe \(place). This can't be undone."
+    }
+
     // MARK: Export
 
     static func makeBackup(from context: ModelContext, settings: BackupFile.Settings, now: Date = Date()) throws -> BackupFile {
@@ -127,7 +135,9 @@ enum BackupService {
         let recipes = try context.fetch(FetchDescriptor<Recipe>(sortBy: [SortDescriptor(\.createdAt)]))
         let pours = try context.fetch(FetchDescriptor<PourStep>(sortBy: [SortDescriptor(\.position)]))
 
-        let poursByRecipe = Dictionary(grouping: pours) { $0.recipe?.uuid }
+        // Grouped by the recipe itself: two copies of one recipe from sync share an id,
+        // and grouping by id would give each copy the steps of both.
+        let poursByRecipe = Dictionary(grouping: pours.filter(\.isAlive)) { $0.recipe?.persistentModelID }
         let recipesByBean = Dictionary(grouping: recipes) { $0.bean?.uuid }
         let beansByRoastery = Dictionary(grouping: beans) { $0.roastery?.uuid }
 
@@ -140,7 +150,7 @@ enum BackupService {
                 dose: recipe.dose, grindLow: recipe.grindLow, grindHigh: recipe.grindHigh,
                 yieldGrams: recipe.yieldGrams, targetShotSeconds: recipe.targetShotSeconds,
                 waterTemperatureCelsius: recipe.waterTemperatureCelsius, notes: recipe.notes,
-                pours: (poursByRecipe[recipe.uuid] ?? []).map {
+                pours: PourStep.onePerPosition(poursByRecipe[recipe.persistentModelID] ?? []).map {
                     BackupFile.Pour(position: $0.position, grams: $0.grams, seconds: $0.seconds)
                 }
             )
@@ -268,9 +278,10 @@ enum BackupService {
                 try checkNumber(recipe.waterTemperatureCelsius, max: 110)
                 guard recipe.grindLow.count <= 20, recipe.grindHigh.count <= 20, recipe.notes.count <= 5_000
                 else { throw fail("a recipe field is too long") }
-                var positions = Set<Int>()
+                // Older backups can list two steps at one position, from a recipe that held
+                // duplicate steps after syncing. Import keeps the first instead of refusing the file.
                 for pour in recipe.pours {
-                    guard (0...100).contains(pour.position), positions.insert(pour.position).inserted
+                    guard (0...100).contains(pour.position)
                     else { throw fail("pour steps are out of order") }
                     try checkNumber(pour.grams, max: 9_999)
                     try checkNumber(Double(pour.seconds), max: 9_999)
@@ -319,7 +330,8 @@ enum BackupService {
                 recipe.bean = bean
                 recipe.grinder = grinders[recipeItem.grinderID]
                 recipe.tool = tools[recipeItem.toolID]
-                for pourItem in recipeItem.pours {
+                var positions = Set<Int>()
+                for pourItem in recipeItem.pours where positions.insert(pourItem.position).inserted {
                     let step = PourStep(position: pourItem.position, grams: pourItem.grams, seconds: pourItem.seconds)
                     context.insert(step)
                     step.recipe = recipe

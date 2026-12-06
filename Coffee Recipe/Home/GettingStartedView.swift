@@ -10,7 +10,7 @@ import SwiftUI
 import SwiftData
 
 /// The four setup steps, worked out from what's saved.
-private struct SetupSteps {
+struct SetupSteps {
     let hasBean: Bool
     let hasEquipment: Bool
     let hasRecipe: Bool
@@ -213,6 +213,7 @@ private struct CloseBannerButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("close-banner") // Tests: sheets' close buttons are also called "Close".
     }
 }
 
@@ -225,7 +226,7 @@ private extension View {
     }
 }
 
-private extension String {
+extension String {
     /// "Add a bean" → "add a bean".
     var lowercasedFirst: String {
         prefix(1).lowercased() + dropFirst()

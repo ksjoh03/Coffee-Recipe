@@ -138,18 +138,35 @@ struct EditBeanView: View {
 
     /// Past roastery names that start with or contain what's typed. All of them while the field is empty.
     private var suggestions: [String] {
-        let typed = CoffeeModel.cleanName(roasteryName)
-        let matches = typed.isEmpty
-            ? knownRoasteries
-            : knownRoasteries.filter { $0.localizedStandardContains(typed) }
-        // Nothing to suggest when the name already matches exactly.
-        return Array(matches.filter { $0.compare(typed, options: .caseInsensitive) != .orderedSame }.prefix(8))
+        Self.suggestions(typed: roasteryName, known: knownRoasteries)
     }
 
     private var duplicateMessage: String {
+        Self.duplicateMessage(roasteryName: roasteryName)
+    }
+
+    /// Up to 8 past roastery names containing what's typed, or all of them while it's empty.
+    /// Nothing to suggest when the name already matches exactly.
+    static func suggestions(typed: String, known: [String]) -> [String] {
+        let typed = CoffeeModel.cleanName(typed)
+        let matches = typed.isEmpty
+            ? known
+            : known.filter { $0.localizedStandardContains(typed) }
+        return Array(matches.filter { $0.compare(typed, options: .caseInsensitive) != .orderedSame }.prefix(8))
+    }
+
+    static func duplicateMessage(roasteryName: String) -> String {
         CoffeeModel.cleanName(roasteryName).isEmpty
             ? "You already have a bean with this name and no roastery. Please choose a different name or add a roastery."
             : "You already have a bean with this name from this roastery. Please choose a different name."
+    }
+
+    /// True when saving wouldn't change the bean, so there's nothing to save.
+    static func isUnchanged(_ bean: Bean, name: String, colorName: String, roastDate: Date?, roasteryName: String) -> Bool {
+        bean.name == CoffeeModel.cleanName(name)
+            && bean.colorName == colorName
+            && bean.roastDate == roastDate
+            && (bean.roasteryName ?? "") == CoffeeModel.cleanName(roasteryName)
     }
 
     private func save() {
@@ -162,10 +179,7 @@ struct EditBeanView: View {
 
         let saved: Bool
         if let bean {
-            let unchanged = bean.name == CoffeeModel.cleanName(beanName)
-                && bean.colorName == colorName
-                && bean.roastDate == newRoastDate
-                && (bean.roasteryName ?? "") == CoffeeModel.cleanName(roasteryName)
+            let unchanged = Self.isUnchanged(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
             saved = unchanged || model.updateBean(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
         } else {
             saved = model.addBean(name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
