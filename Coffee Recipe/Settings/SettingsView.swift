@@ -16,6 +16,8 @@ struct SettingsView: View {
     @State private var exportedFile: ExportedFile?
     @State private var isExporting = false
     @State private var showDeleteAll = false
+    @AppStorage(AppTips.generationKey, store: .standard) private var tipsGeneration = 0
+    @State private var tipsShownAgain = false
 
     /// Which grinder, machine or dripper list is open.
     private struct EquipmentList: Identifiable {
@@ -64,6 +66,20 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Backup")
+                }
+
+                Section {
+                    row("Show tips again", icon: "lightbulb", showsChevron: false) {
+                        tipsGeneration += 1
+                        tipsShownAgain = true
+                    }
+                    .disabled(tipsShownAgain)
+                } header: {
+                    Text("Help")
+                } footer: {
+                    Text(tipsShownAgain
+                         ? "Done. Each tip shows again next to its button."
+                         : "Shows the tips next to the app's buttons once more.")
                 }
 
                 Section {

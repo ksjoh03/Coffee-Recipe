@@ -38,6 +38,7 @@ struct ScreenView: View {
                     .debounce(for: .seconds(1), scheduler: RunLoop.main)
             ) { _ in
                 model.mergeDuplicates()
+                model.checkSyncedRecipes()
             }
             .onReceive(
                 NotificationCenter.default

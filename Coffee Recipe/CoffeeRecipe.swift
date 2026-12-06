@@ -13,6 +13,10 @@ struct CoffeeRecipe: App {
 
     private let launch = Persistence.launch()
 
+    init() {
+        AppTips.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             switch launch {

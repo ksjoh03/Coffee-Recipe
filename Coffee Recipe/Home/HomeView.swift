@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import TipKit
 
 struct HomeView: View {
 
@@ -34,6 +35,9 @@ private struct HomeContent: View {
     @State private var openBean: OpenBean?
     @State private var showImport = false
     @State private var width: CGFloat = 390
+    /// Read so the bean card's tip comes back after "Show tips again" in Settings.
+    @AppStorage(AppTips.generationKey, store: .standard) private var tipsGeneration = 0
+    @AppStorage(AppTips.skippedGenerationKey, store: .standard) private var skippedTipsGeneration = -1
 
     /// A bean being opened, with the mode it opens in.
     private struct OpenBean: Identifiable {
@@ -50,18 +54,34 @@ private struct HomeContent: View {
         // jump when beans arrive after launch (for example from iCloud).
         ScrollView {
             if !shown.isEmpty {
-                let grid = BeanGrid(width: width)
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(grid.cardSize), spacing: BeanGrid.spacing), count: grid.columns),
-                    spacing: BeanGrid.spacing
-                ) {
-                    ForEach(shown) { bean in
-                        card(bean, size: grid.cardSize)
+                VStack(spacing: 0) {
+                    if search.isEmpty {
+                        checklistBanner
+
+                        // Inline, not a popover on the card: iOS put a popover above the
+                        // card whatever the arrow, over the checklist and the search field.
+                        if tipsGeneration != skippedTipsGeneration {
+                            TipView(BeanCardTip(generation: tipsGeneration), arrowEdge: .bottom)
+                                .tipBackground(Color(.secondarySystemGroupedBackground))
+                                .padding(.horizontal, BeanGrid.margin)
+                                .padding(.top, 8)
+                        }
                     }
+
+                    let grid = BeanGrid(width: width)
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.fixed(grid.cardSize), spacing: BeanGrid.spacing), count: grid.columns),
+                        spacing: BeanGrid.spacing
+                    ) {
+                        ForEach(shown) { bean in
+                            card(bean, size: grid.cardSize)
+                        }
+                    }
+                    .padding(.horizontal, BeanGrid.margin)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, BeanGrid.margin)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                .animation(.default, value: model.gettingStarted)
             }
         }
         .scrollDismissesKeyboard(.immediately)
@@ -71,7 +91,18 @@ private struct HomeContent: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if beans.isEmpty {
-                emptyState
+                switch model.gettingStarted {
+                case .showing:
+                    GettingStartedList(
+                        onAddBean: { beanEditor = EditTarget(item: nil) },
+                        onImport: { showImport = true }
+                    )
+                case .undecided:
+                    // Decided as Home appears, a moment from now.
+                    EmptyView()
+                case .allSet, .done:
+                    emptyState
+                }
             } else if shown.isEmpty {
                 ContentUnavailableView {
                     Label("No beans match \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}", systemImage: "magnifyingglass")
@@ -84,7 +115,7 @@ private struct HomeContent: View {
         // Measured here, not with a GeometryReader around the scroll view, so the bars still track scrolling.
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle("Beans")
-        // Inline: with the search bar always showing, iOS starts the large title collapsed anyway.
+        // Inline: with the search bar showing, iOS starts the large title collapsed anyway.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -96,9 +127,17 @@ private struct HomeContent: View {
                 .accessibilityLabel("Add bean")
             }
         }
-        // Always attached, so the bar doesn't jump in when the first bean is added.
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search beans or roasteries")
-        .sheet(item: $openBean) { item in
+        // Only once there's a bean: there's nothing to search before that.
+        .homeSearch(isShown: !beans.isEmpty, text: $search)
+        .onChange(of: beans.isEmpty) { _, isEmpty in
+            // Every bean deleted: don't leave old search text for the next one.
+            if isEmpty { search = "" }
+        }
+        .onAppear { model.decideGettingStarted() }
+        .sheet(item: $openBean, onDismiss: {
+            // The bean card's tip waits until someone has been into a bean and come back.
+            Task { await BeanCardTip.beanClosed.donate() }
+        }) { item in
             RecipeView(bean: item.bean, startMode: item.mode)
                 .saveErrorAlert()
         }
@@ -133,15 +172,34 @@ private struct HomeContent: View {
         }
         .contextMenu {
             Button {
+                BeanCardTip().invalidate(reason: .actionPerformed)
                 model.setPinned(bean, !bean.isPinned)
             } label: {
                 Label(bean.isPinned ? "Unpin" : "Pin to Top", systemImage: bean.isPinned ? "pin.slash" : "pin")
             }
             Button {
+                BeanCardTip().invalidate(reason: .actionPerformed)
                 beanEditor = EditTarget(item: bean)
             } label: {
                 Label("Edit Bean", systemImage: "pencil")
             }
+        }
+    }
+
+    /// The setup checklist's one line above the beans, while it's going.
+    @ViewBuilder
+    private var checklistBanner: some View {
+        switch model.gettingStarted {
+        case .showing:
+            GettingStartedBanner()
+                .padding(.horizontal, BeanGrid.margin)
+                .padding(.top, 8)
+        case .allSet:
+            AllSetBanner()
+                .padding(.horizontal, BeanGrid.margin)
+                .padding(.top, 8)
+        case .undecided, .done:
+            EmptyView()
         }
     }
 
@@ -272,3 +330,15 @@ struct EquipmentSetupView: View {
         .previewEnvironment()
 }
 #endif
+
+private extension View {
+    /// Home's search bar, shown only when there's something to search.
+    @ViewBuilder
+    func homeSearch(isShown: Bool, text: Binding<String>) -> some View {
+        if isShown {
+            searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search beans or roasteries")
+        } else {
+            self
+        }
+    }
+}

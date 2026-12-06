@@ -125,8 +125,8 @@ final class CoffeeRecipeUITests: XCTestCase {
     func testEspressoDripTimerAndRestart() throws {
         var app = launch(reset: true)
 
-        // First launch: an empty bean list with import.
-        wait(app.staticTexts["Add your first bean"])
+        // First launch: the setup checklist, with import.
+        wait(app.staticTexts["Brew your first cup"])
         XCTAssertTrue(app.buttons["Import Backup"].exists)
 
         // One form: bean, roastery, color, roast date.
@@ -227,7 +227,8 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Add bean"].tap()
         type(app, "Bean name", "Holler Mountain")
         type(app, "Roastery", "stum")
-        let suggestion = app.buttons["Stumptown"]
+        // In the app's suggestion row: on iOS 27 the keyboard's predictions also offer "Stumptown".
+        let suggestion = app.scrollViews.buttons["Stumptown"]
         wait(suggestion)
         suggestion.tap()
         app.buttons["color-Grass"].tap()
@@ -309,7 +310,7 @@ final class CoffeeRecipeUITests: XCTestCase {
 
     func testDeleteAllDataTakesSeveralSteps() throws {
         let app = launch(reset: true)
-        wait(app.staticTexts["Add your first bean"])
+        wait(app.staticTexts["Brew your first cup"])
         addBean(app, "Hair Bender", roastery: "Stumptown", color: "Dark Red")
 
         app.tabBars.buttons["Settings"].tap()
@@ -359,13 +360,13 @@ final class CoffeeRecipeUITests: XCTestCase {
         // The sheet closes and the app starts fresh.
         XCTAssertTrue(delete.waitForNonExistence(timeout: 10))
         app.tabBars.buttons["Home"].tap()
-        wait(app.staticTexts["Add your first bean"])
+        wait(app.staticTexts["Brew your first cup"])
         XCTAssertFalse(app.staticTexts["Hair Bender"].exists)
 
         // It stays empty after a relaunch.
         app.terminate()
         let relaunched = launch(reset: false)
-        wait(relaunched.staticTexts["Add your first bean"])
+        wait(relaunched.staticTexts["Brew your first cup"])
     }
 
     // MARK: - Screenshots
@@ -382,7 +383,7 @@ final class CoffeeRecipeUITests: XCTestCase {
     /// Captures each screen for a visual check. Doesn't assert much on its own.
     func testScreenshots() throws {
         var app = launch(reset: true)
-        wait(app.staticTexts["Add your first bean"])
+        wait(app.staticTexts["Brew your first cup"])
         snap("01 Empty home")
         app.buttons["Add a Bean"].tap()
         type(app, "Bean name", "Hair Bender")

@@ -18,6 +18,18 @@ enum SyncStatus: Equatable {
     case checking, on, signedOut, storageFull, unavailable, off
 }
 
+/// Where a person is with Home's setup checklist. Saved per device.
+enum GettingStarted: String {
+    /// Not decided yet. Home decides the first time it appears.
+    case undecided
+    /// Home shows the checklist.
+    case showing
+    /// The first brew is done. Home says "You're all set" until it's closed or the app restarts.
+    case allSet
+    /// Closed, finished, or never needed.
+    case done
+}
+
 /// The values the recipe form produces.
 struct RecipeDraft: Equatable {
     var dose: Double
@@ -94,9 +106,22 @@ final class CoffeeModel {
         didSet { defaults.set(selections, forKey: Keys.selections) }
     }
 
+    /// The setup checklist on Home. See `GettingStarted`.
+    var gettingStarted: GettingStarted {
+        didSet { defaults.set(gettingStarted.rawValue, forKey: Keys.gettingStarted) }
+    }
+
+    /// Whether a recipe has been saved on this device, so recipes arriving from
+    /// iCloud can be told apart from the person working through the checklist.
+    private var savedRecipeHere: Bool {
+        didSet { defaults.set(savedRecipeHere, forKey: Keys.savedRecipeHere) }
+    }
+
     private enum Keys {
         static let mode = "currentMode"
         static let selections = "currentSelections"
+        static let gettingStarted = "gettingStarted"
+        static let savedRecipeHere = "savedRecipeHere"
     }
 
     init(context: ModelContext, cloudSyncEnabled: Bool, defaults: UserDefaults = .standard) {
@@ -106,6 +131,48 @@ final class CoffeeModel {
         self.currentMode = BrewMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .espresso
         self.selections = defaults.dictionary(forKey: Keys.selections) as? [String: String] ?? [:]
         self.syncStatus = cloudSyncEnabled ? .checking : .off
+        // "You're all set" shows until it's closed or the app next starts.
+        let checklist = GettingStarted(rawValue: defaults.string(forKey: Keys.gettingStarted) ?? "") ?? .undecided
+        self.gettingStarted = checklist == .allSet ? .done : checklist
+        self.savedRecipeHere = defaults.bool(forKey: Keys.savedRecipeHere)
+    }
+
+    // MARK: - Getting started
+
+    /// Decides once whether Home shows the setup checklist. People who already have
+    /// a recipe (from an earlier version, or from iCloud) don't need it.
+    func decideGettingStarted() {
+        guard gettingStarted == .undecided else { return }
+        let hasRecipe = ((try? context.fetchCount(FetchDescriptor<Recipe>())) ?? 0) > 0
+        gettingStarted = hasRecipe ? .done : .showing
+    }
+
+    /// Called when a drip brew reaches its finish screen: the last step of the checklist.
+    func finishedBrew() {
+        if gettingStarted == .showing {
+            gettingStarted = .allSet
+        }
+    }
+
+    /// Hides the checklist for good.
+    func closeGettingStarted() {
+        gettingStarted = .done
+    }
+
+    /// Someone whose recipes came from a backup or another device already knows the
+    /// app, so the checklist and the tips go away.
+    private func skipGettingStarted() {
+        gettingStarted = .done
+        AppTips.dismissAll()
+    }
+
+    /// Called when changes arrive from iCloud. Recipes made on another device, before
+    /// any were saved here, mean the person isn't new to the app.
+    func checkSyncedRecipes() {
+        guard gettingStarted == .showing, !savedRecipeHere else { return }
+        if ((try? context.fetchCount(FetchDescriptor<Recipe>())) ?? 0) > 0 {
+            skipGettingStarted()
+        }
     }
 
     // MARK: - Current selections
@@ -366,6 +433,7 @@ final class CoffeeModel {
             recipe.bean = bean
             recipe.grinder = grinder
             recipe.tool = tool
+            savedRecipeHere = true
         }
 
         recipe.dose = draft.dose
@@ -509,6 +577,9 @@ final class CoffeeModel {
         }
         selections = restored
         mergeDuplicates()
+        if backup.hasRecipes {
+            skipGettingStarted()
+        }
         return true
     }
 
