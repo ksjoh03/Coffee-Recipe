@@ -115,11 +115,8 @@ struct DeleteAllDataView: View {
                 export()
             } label: {
                 Text("Export Backup First")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.roundedRectangle(radius: 20))
-            .controlSize(.large)
+            .buttonStyle(.action(.secondary))
             .padding(.top, 8)
 
             Button {
@@ -127,12 +124,8 @@ struct DeleteAllDataView: View {
                 step = .typePhrase
             } label: {
                 Text("Continue")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 20))
-            .controlSize(.large)
-            .tint(.red)
+            .buttonStyle(.action(.destructive))
         }
     }
 
@@ -168,12 +161,8 @@ struct DeleteAllDataView: View {
             showFinalConfirmation = true
         } label: {
             Text("Delete All Data")
-                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 20))
-        .controlSize(.large)
-        .tint(.red)
+        .buttonStyle(.action(.destructive))
         .disabled(!Self.matchesPhrase(typed))
         .padding(.top, 8)
 
@@ -181,11 +170,8 @@ struct DeleteAllDataView: View {
             step = .warning
         } label: {
             Text("Back")
-                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 20))
-        .controlSize(.large)
+        .buttonStyle(.action(.secondary))
     }
 
     // MARK: - Actions

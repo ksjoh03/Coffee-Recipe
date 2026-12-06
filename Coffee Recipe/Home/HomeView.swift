@@ -156,7 +156,7 @@ private struct HomeContent: View {
             Button("Add a Bean") {
                 beanEditor = EditTarget(item: nil)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.action())
 
             Button("Import Backup") {
                 showImport = true
@@ -184,54 +184,82 @@ struct BeanGrid {
     }
 }
 
-/// Shown inside a bean when a mode has no grinder, or no machine or dripper, yet.
+/// Shown inside a bean when a mode is missing a grinder or a machine or dripper.
+/// Grinders are shared, so drip only asks for a dripper once espresso has a grinder.
 struct EquipmentSetupView: View {
 
     @Environment(CoffeeModel.self) private var model
 
     let mode: BrewMode
+    let needsGrinder: Bool
+    let needsTool: Bool
+    /// The grinder this mode will use when it doesn't need a new one.
+    var existingGrinder: String? = nil
 
     @State private var grinder = ""
     @State private var tool = ""
 
+    private var title: String {
+        switch (needsGrinder, needsTool) {
+        case (true, true): return "Add your grinder and \(mode.toolFullName)"
+        case (true, false): return "Add your grinder"
+        default: return "Add your \(mode.toolFullName)"
+        }
+    }
+
+    private var detail: String {
+        if !needsGrinder, let existingGrinder {
+            return "You only need to do this once. Every bean uses it, with your \(existingGrinder) grinder."
+        }
+        return needsTool && needsGrinder
+            ? "You only need to do this once. Every bean uses them, and espresso and drip share your grinders."
+            : "You only need to do this once. Espresso and drip share your grinders."
+    }
+
+    private var canSave: Bool {
+        (!needsGrinder || !TextHelper.isBlank(grinder)) && (!needsTool || !TextHelper.isBlank(tool))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Add your \(mode.title.lowercased()) grinder and \(mode.toolNoun)")
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .padding(.bottom, 4)
 
-            Text("You only need to do this once for \(mode.title.lowercased()). Every bean uses them.")
+            Text(detail)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 16)
 
-            TextField("Grinder Name", text: $grinder)
-                .textBox()
-                .onChange(of: grinder) { _, newValue in
-                    grinder = TextHelper.limitChars(newValue, limit: 60)
-                }
-                .padding(.bottom, 15)
+            if needsGrinder {
+                TextField("Grinder Name", text: $grinder)
+                    .textBox()
+                    .onChange(of: grinder) { _, newValue in
+                        grinder = TextHelper.limitChars(newValue, limit: 60)
+                    }
+                    .padding(.bottom, 15)
+            }
 
-            TextField("\(mode.toolNoun.capitalized) Name", text: $tool)
-                .textBox()
-                .onChange(of: tool) { _, newValue in
-                    tool = TextHelper.limitChars(newValue, limit: 60)
-                }
-                .padding(.bottom, 15)
+            if needsTool {
+                TextField("\(mode.toolNoun.capitalized) Name", text: $tool)
+                    .textBox()
+                    .onChange(of: tool) { _, newValue in
+                        tool = TextHelper.limitChars(newValue, limit: 60)
+                    }
+                    .padding(.bottom, 15)
+            }
 
             Button {
-                if model.addFirstEquipment(grinder: grinder, tool: tool, mode: mode) {
+                if model.addFirstEquipment(grinder: needsGrinder ? grinder : "", tool: needsTool ? tool : "", mode: mode) {
                     grinder = ""
                     tool = ""
                 }
             } label: {
                 Text("Save")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(TextHelper.isBlank(grinder) || TextHelper.isBlank(tool))
+            .buttonStyle(.action())
+            .disabled(!canSave)
         }
     }
 }

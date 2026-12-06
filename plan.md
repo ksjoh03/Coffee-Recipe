@@ -73,14 +73,14 @@ The old Firestore data was one nested block, so editing a recipe meant looping t
 | `Recipe` | id, updated at, dose, grind low, grind high, yield (espresso), target shot time (espresso), water temperature (drip), notes | bean, grinder, tool, pour steps |
 | `PourStep` | id, position, grams, seconds | recipe (bloom is position 0) |
 
-- `mode` is `espresso` or `drip`, saved as text so it can be used in queries. Each mode keeps its own grinders and tools. Beans and roasteries are shared by both modes; a bean can have an espresso recipe and a drip recipe. Roasteries still have a `mode` field so older data and backups read, but it's ignored.
+- `mode` is `espresso` or `drip`, saved as text so it can be used in queries. Each mode keeps its own tools (espresso machines, drippers). Grinders, beans and roasteries are shared by both modes; a bean can have an espresso recipe and a drip recipe, and a recipe's mode comes from its tool. Grinders and roasteries still have a `mode` field so older data and backups read, but it's ignored.
 - Pour steps keep a `position`, because SwiftData does not keep the order of linked lists.
-- Grind levels stay as text, since grinders use different scales.
+- Grind levels stay as text, since grinders use different scales. A recipe has one grind level: `grind low` holds it and `grind high` repeats it, so older versions still show it. Recipes saved with a range before this keep showing the range until they're edited; the edit screen shows the old range under the field.
 - iCloud rules: every field has a default value, every link is optional and has a link back, and there are no unique constraints. Duplicate names, and a second recipe for the same bean, grinder, and tool, are checked in code.
 
 ### Saved per device, not synced
 
-The last mode used and each mode's current grinder and tool are saved in the device's settings (`UserDefaults`), not in SwiftData. If they were synced, two devices could each create their own copy and show duplicates.
+The last mode used and each mode's current grinder and tool are saved (each mode remembers its own grinder from the shared list; a mode with none chosen uses the other mode's) in the device's settings (`UserDefaults`), not in SwiftData. If they were synced, two devices could each create their own copy and show duplicates.
 
 - If a current item was deleted on another device, the app picks the first remaining one, or none.
 - Backups still include them, so an import restores the selections.
@@ -88,7 +88,7 @@ The last mode used and each mode's current grinder and tool are saved in the dev
 ## Sync rules
 
 - Each change is saved on the device first, then sent to iCloud in the background. The app works fully offline.
-- Two devices can create the same item before syncing, such as a grinder named "DF64" in espresso mode. When the app finds duplicates, it merges them: it keeps the oldest one and moves everything linked to the other onto it. Grinders and tools match by name within a mode. Roasteries match by name across modes, ignoring case. Beans match by name within the same roastery, or among beans with no roastery.
+- Two devices can create the same item before syncing, such as a grinder named "DF64" in espresso mode. When the app finds duplicates, it merges them: it keeps the oldest one and moves everything linked to the other onto it. Grinders match by name across modes, which also joins the separate espresso and drip grinders older versions made. Tools match by name within a mode. Roasteries match by name across modes, ignoring case. Beans match by name within the same roastery, or among beans with no roastery.
 - The same merge joins the separate espresso and drip roasteries that version 1.0 made, so existing data moves to the shared bean list on its own.
 - When two recipes exist for the same bean, grinder, and tool, it keeps the one edited most recently.
 - A recipe whose grinder or tool was deleted on another device is hidden, not deleted.
@@ -102,8 +102,8 @@ The last mode used and each mode's current grinder and tool are saved in the dev
    - **Search** filters by bean or roastery name. Case and accents don't matter.
    - **Long-press** a block for **Pin to Top** / **Unpin** and **Edit Bean**.
 3. **Adding a bean:** one form with the bean name, an optional roastery, a color, and an optional roast date. Past roastery names are suggested while typing. A roastery is just a name on the bean: typing an existing one (any case) reuses it, and a roastery with no beans left is removed.
-4. **Inside a bean:** an **Espresso | Drip** switch at the top. Each mode shows its own grinder, tool, and recipe. Tapping the grinder or tool opens its list to switch or add one. The first time a mode is used, a short form asks for its grinder and tool. A bean opens in the only mode it has a recipe for, or else the mode used last.
-5. **Settings:** no mode picker. Rows for espresso grinders, espresso tools, drip grinders, and drip tools, then the sync status, **Export Backup**, **Import Backup**, and **Delete All Data**.
+4. **Inside a bean:** an **Espresso | Drip** switch at the top. Each mode shows its own grinder, tool, and recipe. Tapping the grinder or tool opens its list to switch or add one. The first time a mode is used, a short form asks for what's missing: a grinder (only if there are none yet) and its espresso machine or dripper. A bean opens in the only mode it has a recipe for, or else the mode used last.
+5. **Settings:** no mode picker. Rows for grinders (shared; tap one to rename, and each row says which mode uses it), espresso machines, and drippers, then the sync status, **Export Backup**, **Import Backup**, and **Delete All Data**.
 
 ### Delete All Data
 

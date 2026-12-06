@@ -65,6 +65,10 @@ enum Persistence {
                 } else if isUITesting {
                     configuration = ModelConfiguration(schema: schema, url: uiTestStore(), cloudKitDatabase: .none)
                     cloudSyncEnabled = false
+                } else if MockData.isEnabled {
+                    // Sample data stays on this device, in its own store.
+                    configuration = ModelConfiguration(schema: schema, url: MockData.storeURL(), cloudKitDatabase: .none)
+                    cloudSyncEnabled = false
                 } else {
                     configuration = ModelConfiguration(schema: schema, cloudKitDatabase: .automatic)
                 }
@@ -82,12 +86,16 @@ enum Persistence {
                 defaults = UserDefaults(suiteName: "SpeedTest") ?? .standard
             } else if isUITesting {
                 defaults = UserDefaults(suiteName: "UITest") ?? .standard
+            } else if MockData.isEnabled {
+                defaults = UserDefaults(suiteName: "MockData") ?? .standard
             } else {
                 defaults = .standard
             }
             let model = CoffeeModel(context: container.mainContext, cloudSyncEnabled: cloudSyncEnabled, defaults: defaults)
             if isSpeedTest {
                 SpeedTestData.seedIfEmpty(model)
+            } else if MockData.isEnabled && !isUITesting {
+                MockData.seedIfEmpty(model)
             }
             #else
             let model = CoffeeModel(context: container.mainContext, cloudSyncEnabled: cloudSyncEnabled)

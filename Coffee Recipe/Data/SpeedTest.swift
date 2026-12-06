@@ -87,8 +87,8 @@ enum SpeedTestData {
                             let recipe = Recipe()
                             context.insert(recipe)
                             recipe.dose = mode == .espresso ? 18 : 15
-                            recipe.grindLow = "10"
-                            recipe.grindHigh = "12"
+                            recipe.grindLow = "11"
+                            recipe.grindHigh = "11"
                             recipe.yieldGrams = mode == .espresso ? 36 : nil
                             recipe.targetShotSeconds = mode == .espresso ? 28 : nil
                             recipe.waterTemperatureCelsius = mode == .drip ? 93 : nil

@@ -8,28 +8,26 @@
 import SwiftUI
 import SwiftData
 
+/// The grinders, shared by espresso and drip. Opened from a bean with that bean's mode,
+/// tapping one switches the mode's grinder. Opened from Settings with no mode, tapping renames.
 struct GrinderView: View {
     @Environment(CoffeeModel.self) private var model
-    @Query private var grinders: [Grinder]
-    let mode: BrewMode
-
-    init(mode: BrewMode) {
-        self.mode = mode
-        let raw = mode.rawValue
-        _grinders = Query(filter: #Predicate<Grinder> { $0.modeRaw == raw }, sort: \Grinder.name)
-    }
+    @Query(sort: \Grinder.name) private var grinders: [Grinder]
+    let mode: BrewMode?
 
     var body: some View {
         EquipmentListView(
-            title: "\(mode.title) Grinders",
+            title: "Grinders",
             noun: "grinder",
             plural: "grinders",
             icon: BrewMode.grinderIcon,
             kind: .grinder,
             mode: mode,
+            footer: mode.map { "Tap one to use it for \($0.title.lowercased()). Espresso and drip share these grinders, and each remembers its own." }
+                ?? "Espresso and drip share these grinders. Tap one to rename it; pick which one each uses from a bean.",
             items: grinders,
             recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
-            add: { model.addGrinder(named: $0, mode: mode) }
+            add: { model.addGrinder(named: $0, mode: mode, select: mode != nil) }
         )
     }
 }
@@ -54,6 +52,7 @@ struct ToolView: View {
             icon: mode.toolIcon,
             kind: .tool,
             mode: mode,
+            footer: "Tap one to switch to it. Each bean keeps a recipe for every grinder and \(mode.toolNoun) you use it with.",
             items: tools,
             recipeCount: { ($0.recipes ?? []).filter(\.isAlive).count },
             add: { model.addTool(named: $0, mode: mode) }
@@ -71,7 +70,9 @@ private struct EquipmentListView<Item: NamedModel>: View {
     let plural: String
     let icon: String
     let kind: SelectionKind
-    let mode: BrewMode
+    /// Nil when opened from Settings to manage the shared grinders.
+    let mode: BrewMode?
+    let footer: String
     let items: [Item]
     let recipeCount: (Item) -> Int
     let add: (String) -> Bool
@@ -80,17 +81,17 @@ private struct EquipmentListView<Item: NamedModel>: View {
     @State private var notice: String?
 
     var body: some View {
-        let current = model.current(kind, in: items, mode: mode)
+        let current = mode.flatMap { model.current(kind, in: items, mode: $0) }
 
         NavigationStack {
             List {
                 if !items.isEmpty {
                     Section {
                         ForEach(items) { item in
-                            row(item, isCurrent: item.uuid == current?.uuid, current: current)
+                            row(item, isCurrent: item.uuid == current?.uuid)
                         }
                     } footer: {
-                        Text("Tap one to switch to it. Each bean keeps a recipe for every grinder and \(mode.toolNoun) you use it with.")
+                        Text(footer)
                     }
                 }
             }
@@ -103,7 +104,9 @@ private struct EquipmentListView<Item: NamedModel>: View {
                         Button("Add \(noun.capitalized)") {
                             editor = EditTarget(item: nil)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.action())
+                        // With no description line, the button sits right under the title otherwise.
+                        .padding(.top, 16)
                     }
                 }
             }
@@ -144,19 +147,33 @@ private struct EquipmentListView<Item: NamedModel>: View {
         }
     }
 
+    /// Which modes are using this item, such as "In use for espresso and drip".
+    /// Only shown in Settings, where there's no single current one to check.
+    private func usage(of item: Item) -> String? {
+        guard mode == nil else { return nil }
+        let modes = BrewMode.allCases.filter { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }
+        guard !modes.isEmpty else { return nil }
+        return "In use for " + modes.map { $0.title.lowercased() }.joined(separator: " and ")
+    }
+
     /// A name with how many recipes use it, and a check on the current one.
-    private func row(_ item: Item, isCurrent: Bool, current: Item?) -> some View {
+    private func row(_ item: Item, isCurrent: Bool) -> some View {
         let count = recipeCount(item)
+        let recipes = count == 0 ? "No recipes yet" : "\(count) \(count == 1 ? "recipe" : "recipes")"
         return Button {
-            model.select(kind, item.uuid, mode: mode)
-            dismiss()
+            if let mode {
+                model.select(kind, item.uuid, mode: mode)
+                dismiss()
+            } else {
+                editor = EditTarget(item: item)
+            }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     // Explicit label colors: inside a button, .primary would turn into the tint.
                     Text(item.name)
                         .foregroundStyle(Color(.label))
-                    Text(count == 0 ? "No recipes yet" : "\(count) \(count == 1 ? "recipe" : "recipes")")
+                    Text([recipes, usage(of: item)].compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline)
                         .foregroundStyle(Color(.secondaryLabel))
                 }
@@ -173,7 +190,7 @@ private struct EquipmentListView<Item: NamedModel>: View {
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .swipeActions(allowsFullSwipe: false) {
             Button("Delete") {
-                delete(item, current: current)
+                delete(item)
             }
             .tint(.red)
         }
@@ -182,13 +199,15 @@ private struct EquipmentListView<Item: NamedModel>: View {
                 editor = EditTarget(item: item)
             }
             Button("Delete", systemImage: "trash", role: .destructive) {
-                delete(item, current: current)
+                delete(item)
             }
         }
     }
 
-    private func delete(_ item: Item, current: Item?) {
-        if item.uuid == current?.uuid {
+    private func delete(_ item: Item) {
+        // From Settings, a grinder either mode is using counts as current.
+        let modes = mode.map { [$0] } ?? BrewMode.allCases
+        if modes.contains(where: { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }) {
             notice = "You cannot delete the current \(noun).\nPlease select another \(noun) as your current \(noun) and try again."
             return
         }

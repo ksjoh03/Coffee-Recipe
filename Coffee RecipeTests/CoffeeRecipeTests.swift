@@ -44,7 +44,7 @@ final class TestStore {
         let dripGrinder = try #require(try all(Grinder.self).first)
         let dripTool = try #require(try all(Tool.self).first)
         let dripDraft = RecipeDraft(
-            dose: 15, grindLow: "20", grindHigh: "22", yieldGrams: nil, targetShotSeconds: nil,
+            dose: 15, grind: "20", yieldGrams: nil, targetShotSeconds: nil,
             waterTemperatureCelsius: 93, notes: "Swirl after bloom",
             pours: [
                 PourDraft(position: 0, grams: 45, seconds: 30),
@@ -61,7 +61,7 @@ final class TestStore {
         let grinder = try #require(try all(Grinder.self).first { $0.modeRaw == "espresso" })
         let tool = try #require(try all(Tool.self).first { $0.modeRaw == "espresso" })
         let draft = RecipeDraft(
-            dose: 18, grindLow: "12", grindHigh: "14", yieldGrams: 36, targetShotSeconds: 28,
+            dose: 18, grind: "12", yieldGrams: 36, targetShotSeconds: 28,
             waterTemperatureCelsius: nil, notes: "", pours: []
         )
         #expect(model.saveRecipe(draft, editing: nil, bean: bean, grinder: grinder, tool: tool) != nil)
@@ -162,7 +162,7 @@ final class TestStore {
         let recipe = try #require(bean.recipe(grinder: grinder, tool: tool))
 
         let edit = RecipeDraft(
-            dose: 19, grindLow: "11", grindHigh: "13", yieldGrams: 40, targetShotSeconds: 30,
+            dose: 19, grind: "11", yieldGrams: 40, targetShotSeconds: 30,
             waterTemperatureCelsius: nil, notes: "Finer", pours: [PourDraft(position: 1, grams: 50, seconds: 10)]
         )
         #expect(store.model.saveRecipe(edit, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil)
@@ -176,7 +176,7 @@ final class TestStore {
         let store = try TestStore()
         let (bean, grinder, tool) = try store.addSampleData()
         let draft = RecipeDraft(
-            dose: 20, grindLow: "1", grindHigh: "2", yieldGrams: 44, targetShotSeconds: nil,
+            dose: 20, grind: "1", yieldGrams: 44, targetShotSeconds: nil,
             waterTemperatureCelsius: nil, notes: "", pours: []
         )
         // Adding again updates the existing recipe instead of creating a second one.
@@ -340,14 +340,14 @@ final class TestStore {
         model.currentMode = .drip
         #expect(model.startMode(for: bean) == .drip)
 
-        let espresso = RecipeDraft(dose: 18, grindLow: "12", grindHigh: "14", yieldGrams: 36, targetShotSeconds: 28, waterTemperatureCelsius: nil, notes: "", pours: [])
+        let espresso = RecipeDraft(dose: 18, grind: "12", yieldGrams: 36, targetShotSeconds: 28, waterTemperatureCelsius: nil, notes: "", pours: [])
         #expect(model.saveRecipe(espresso, editing: nil, bean: bean, grinder: espressoGrinder, tool: espressoTool) != nil)
         #expect(bean.hasRecipe(for: .espresso))
         #expect(!bean.hasRecipe(for: .drip))
         // With a recipe for only one mode, it opens there.
         #expect(model.startMode(for: bean) == .espresso)
 
-        let drip = RecipeDraft(dose: 15, grindLow: "20", grindHigh: "22", yieldGrams: nil, targetShotSeconds: nil, waterTemperatureCelsius: 93, notes: "", pours: [PourDraft(position: 0, grams: 45, seconds: 30)])
+        let drip = RecipeDraft(dose: 15, grind: "20", yieldGrams: nil, targetShotSeconds: nil, waterTemperatureCelsius: 93, notes: "", pours: [PourDraft(position: 0, grams: 45, seconds: 30)])
         #expect(model.saveRecipe(drip, editing: nil, bean: bean, grinder: dripGrinder, tool: dripTool) != nil)
         #expect(bean.recipe(grinder: espressoGrinder, tool: espressoTool)?.dose == 18)
         #expect(bean.recipe(grinder: dripGrinder, tool: dripTool)?.dose == 15)
@@ -535,7 +535,7 @@ final class TestStore {
 @MainActor
 @Suite struct DuplicateMergeTests {
 
-    @Test func mergesSameNamedGrindersAndKeepsTheOldest() throws {
+    @Test func mergesSameNamedGrindersAcrossModesAndKeepsTheOldest() throws {
         let store = try TestStore()
         let older = Grinder(name: "DF64", mode: .espresso, createdAt: Date(timeIntervalSince1970: 100))
         let newer = Grinder(name: "DF64", mode: .espresso, createdAt: Date(timeIntervalSince1970: 200))
@@ -557,8 +557,9 @@ final class TestStore {
 
         #expect(try DuplicateMerger.merge(in: store.context))
         let grinders = try store.all(Grinder.self)
-        #expect(grinders.count == 2) // different modes are not duplicates
-        #expect(recipe.grinder?.uuid == older.uuid)
+        // Grinders are shared by both modes, so the drip DF64 is a duplicate too.
+        #expect(grinders.count == 1)
+        #expect(recipe.grinder?.uuid == otherMode.uuid)
         #expect(try store.count(Recipe.self) == 1)
 
         // Running again changes nothing.
@@ -685,3 +686,78 @@ final class TestStore {
         #expect(recipes.first?.dose == 16)
     }
 }
+
+@MainActor
+@Suite struct SharedGrinderTests {
+
+    @Test func dripUsesTheEspressoGrinderAndOnlyNeedsADripper() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addFirstEquipment(grinder: "DF64", tool: "Linea Mini", mode: .espresso))
+        // A blank grinder name means "use the one I have".
+        #expect(model.addFirstEquipment(grinder: "", tool: "V60", mode: .drip))
+
+        let grinders = try store.all(Grinder.self)
+        #expect(grinders.count == 1)
+        #expect(model.current(.grinder, in: grinders, mode: .drip)?.name == "DF64")
+        #expect(model.current(.tool, in: try store.all(Tool.self).filter { $0.mode == .drip }, mode: .drip)?.name == "V60")
+    }
+
+    @Test func eachModeKeepsItsOwnGrinderFromTheSharedList() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addFirstEquipment(grinder: "Niche", tool: "Linea Mini", mode: .espresso))
+        #expect(model.addFirstEquipment(grinder: "C40", tool: "V60", mode: .drip))
+        // Added from Settings: shared, but no mode switches to it.
+        #expect(model.addGrinder(named: "Ode", mode: nil, select: false))
+
+        let grinders = try store.all(Grinder.self)
+        #expect(grinders.count == 3)
+        #expect(model.current(.grinder, in: grinders, mode: .espresso)?.name == "Niche")
+        #expect(model.current(.grinder, in: grinders, mode: .drip)?.name == "C40")
+    }
+
+    @Test func aRecipeTakesItsModeFromTheMachineOrDripper() throws {
+        let store = try TestStore()
+        let model = store.model
+        #expect(model.addFirstEquipment(grinder: "DF64", tool: "Linea Mini", mode: .espresso))
+        #expect(model.addFirstEquipment(grinder: "", tool: "V60", mode: .drip))
+        #expect(model.addBean(name: "Hair Bender", colorName: "Dark Red", roastDate: nil))
+        let bean = try #require(try store.all(Bean.self).first)
+        let grinder = try #require(try store.all(Grinder.self).first)
+        let dripper = try #require(try store.all(Tool.self).first { $0.mode == .drip })
+
+        let drip = RecipeDraft(dose: 15, grind: "22", yieldGrams: nil, targetShotSeconds: nil, waterTemperatureCelsius: 93, notes: "", pours: [PourDraft(position: 0, grams: 45, seconds: 30)])
+        #expect(model.saveRecipe(drip, editing: nil, bean: bean, grinder: grinder, tool: dripper) != nil)
+        #expect(bean.hasRecipe(for: .drip))
+        #expect(!bean.hasRecipe(for: .espresso))
+    }
+}
+
+@MainActor
+@Suite struct GrindLevelTests {
+
+    @Test func savesOneValue() throws {
+        let store = try TestStore()
+        let (bean, grinder, tool) = try store.addSampleData()
+        let draft = RecipeDraft(dose: 18, grind: "14", yieldGrams: 36, targetShotSeconds: 28, waterTemperatureCelsius: nil, notes: "", pours: [])
+        let recipe = try #require(store.model.saveRecipe(draft, editing: nil, bean: bean, grinder: grinder, tool: tool))
+        // The high end repeats the value, so older versions still show something sensible.
+        #expect(recipe.grindLow == "14")
+        #expect(recipe.grindHigh == "14")
+        #expect(recipe.grindText == "14")
+        #expect(!recipe.hasGrindRange)
+    }
+
+    @Test func oldRangesStillShowUntilEdited() {
+        let recipe = Recipe()
+        recipe.grindLow = "13"
+        recipe.grindHigh = "15"
+        #expect(recipe.grindText == "13 \u{2013} 15")
+        #expect(recipe.hasGrindRange)
+
+        recipe.grindHigh = ""
+        #expect(recipe.grindText == "13")
+    }
+}
+

@@ -69,7 +69,8 @@ private struct RecipeModeView: View {
         self.bean = bean
         _mode = mode
         let raw = mode.wrappedValue.rawValue
-        _grinders = Query(filter: #Predicate<Grinder> { $0.modeRaw == raw }, sort: \Grinder.name)
+        // Grinders are shared by both modes; machines and drippers belong to one.
+        _grinders = Query(sort: \Grinder.name)
         _tools = Query(filter: #Predicate<Tool> { $0.modeRaw == raw }, sort: \Tool.name)
     }
 
@@ -105,7 +106,14 @@ private struct RecipeModeView: View {
                         .disabled(phase != .idle)
 
                         if grinders.isEmpty || tools.isEmpty {
-                            EquipmentSetupView(mode: mode)
+                            EquipmentSetupView(
+                                mode: mode,
+                                needsGrinder: grinders.isEmpty,
+                                needsTool: tools.isEmpty,
+                                existingGrinder: grinder?.name
+                            )
+                            // A new view per mode, so typed names don't carry over.
+                            .id(mode)
                         } else {
                             equipmentChips
 
@@ -228,7 +236,7 @@ private struct RecipeModeView: View {
             Button("Add Recipe") {
                 editor = EditTarget(item: nil)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.action())
             .disabled(grinder == nil || tool == nil)
             .padding(.top, 4)
         }
@@ -265,7 +273,7 @@ private struct RecipeModeView: View {
         }
 
         HStack(spacing: 8) {
-            tile("Grind level", "\(recipe.grindLow) – \(recipe.grindHigh)")
+            tile("Grind level", recipe.grindText)
             if let ratio = recipe.ratio(for: mode) {
                 tile("Ratio", NumberText.ratio(ratio))
                     .frame(maxWidth: 120)
@@ -325,22 +333,6 @@ private struct RecipeModeView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                if phase == .idle {
-                    Button("Start") {
-                        phase = .prompt(0)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(.green)
-                    .controlSize(.small)
-                } else {
-                    Button("Cancel", role: .destructive) {
-                        phase = .idle
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-                }
             }
             .padding(.bottom, 6)
 
@@ -356,6 +348,34 @@ private struct RecipeModeView: View {
                     state: state(for: index)
                 )
             }
+
+            // A full-width button, easy to hit with a kettle in the other hand.
+            Group {
+                if phase == .idle {
+                    Button {
+                        BrewFeedback.prepare()
+                        phase = .prompt(0)
+                    } label: {
+                        Label("Start", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                } else {
+                    Button(role: .destructive) {
+                        phase = .idle
+                    } label: {
+                        Text("Cancel")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .controlSize(.large)
+            .buttonBorderShape(.capsule)
+            .padding(.top, 12)
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -368,34 +388,34 @@ private struct RecipeModeView: View {
         switch phase {
         case .prompt(let index) where steps.indices.contains(index):
             let step = steps[index]
-            Button {
-                startStep(index)
-            } label: {
-                TimerButtonView(mode: step.promptName, amount: NumberText.format(step.grams), time: "\(step.seconds)")
-            }
+            let total = NumberText.format(steps.prefix(index + 1).reduce(0) { $0 + $1.grams })
+            TimerButtonView(mode: step.promptName, total: total, amount: NumberText.format(step.grams), time: "\(step.seconds)")
+                .onTouchDown(label: "Tap the screen to start your \(step.promptName)") {
+                    startStep(index)
+                }
+                .accessibilityValue("Pour to \(total) grams, adding \(NumberText.format(step.grams)) grams, \(step.seconds) seconds")
 
         case .finished:
-            Button {
-                phase = .idle
-            } label: {
-                HStack {
+            HStack {
+                Spacer()
+                VStack(alignment: .center) {
                     Spacer()
-                    VStack(alignment: .center) {
-                        Spacer()
-                        Text("Your Coffee is done! Enjoy!")
-                            .font(.screenHeading)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 20)
-                        Spacer()
-                    }
+                    Text("Your Coffee is done! Enjoy!")
+                        .font(.screenHeading)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
                     Spacer()
                 }
-                .background(
-                    Color.black
-                        .opacity(0.65)
-                        .ignoresSafeArea()
-                )
+                Spacer()
+            }
+            .background(
+                Color.black
+                    .opacity(0.65)
+                    .ignoresSafeArea()
+            )
+            .onTouchDown(label: "Your Coffee is done! Enjoy!") {
+                phase = .idle
             }
 
         default:
@@ -436,5 +456,6 @@ private struct RecipeModeView: View {
         BrewFeedback.stepEnded()
         let next = index + 1
         phase = steps.indices.contains(next) ? .prompt(next) : .finished
+        BrewFeedback.prepare()
     }
 }

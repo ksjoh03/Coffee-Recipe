@@ -14,12 +14,17 @@ extension Color {
 
 extension View {
     /// The filled text field style used by every text field.
-    func textBox() -> some View {
-        self
-            .font(.body)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    /// A tap anywhere in the box, not just on the text, puts the cursor in the field.
+    /// Pass `focus` when the screen needs to know whether the field is being edited.
+    func textBox(focus: FocusState<Bool>.Binding? = nil) -> some View {
+        modifier(TextBox(external: focus))
+    }
+
+    /// Runs `action` the moment a finger touches the view, not when it lifts,
+    /// so full-screen prompts such as the drip timer respond instantly.
+    /// VoiceOver reads it as a button named `label`.
+    func onTouchDown(label: String, perform action: @escaping () -> Void) -> some View {
+        modifier(TouchDown(label: label, action: action))
     }
 
     /// Shows an alert when a change could not be saved.
@@ -131,6 +136,107 @@ struct ToolbarCloseButton: View {
         }
         .accessibilityLabel("Close")
         .accessibilityIdentifier("close-sheet") // Tests: iOS adds its own "Close" to an active search bar.
+    }
+}
+
+/// The medium size for action buttons such as Add Recipe, Save, and Delete:
+/// 42pt tall with 17pt text, and at least 140pt wide so they're easy to hit.
+/// The drip timer's Start and Cancel stay larger.
+struct ActionButtonStyle: ButtonStyle {
+    enum Kind {
+        /// Filled with the app's tint, for the main action.
+        case primary
+        /// Filled red, for Delete.
+        case destructive
+        /// A light gray fill, for Back or Export Backup First.
+        case secondary
+    }
+
+    var kind: Kind = .primary
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 20)
+            .frame(minWidth: 140, minHeight: 42)
+            .background(background, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+
+    private var background: Color {
+        guard isEnabled else { return Color(.tertiarySystemFill) }
+        switch kind {
+        case .primary: return .accentColor
+        case .destructive: return .red
+        case .secondary: return Color(.tertiarySystemFill)
+        }
+    }
+
+    private var foreground: Color {
+        guard isEnabled else { return Color(.tertiaryLabel) }
+        switch kind {
+        case .primary, .destructive: return .white
+        case .secondary: return .accentColor
+        }
+    }
+}
+
+extension ButtonStyle where Self == ActionButtonStyle {
+    /// A medium action button. See `ActionButtonStyle`.
+    static func action(_ kind: ActionButtonStyle.Kind = .primary) -> ActionButtonStyle {
+        ActionButtonStyle(kind: kind)
+    }
+}
+
+private struct TextBox: ViewModifier {
+    var external: FocusState<Bool>.Binding?
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        let focus = external ?? $focused
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        content
+            .focused(focus)
+            .font(.body)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background {
+                // The tap is on the background, so the field's own taps
+                // (cursor placement, selection) are never delayed.
+                shape
+                    .fill(Color(.tertiarySystemFill))
+                    .onTapGesture { focus.wrappedValue = true }
+            }
+    }
+}
+
+private struct TouchDown: ViewModifier {
+    let label: String
+    let action: () -> Void
+    @State private var isDown = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard !isDown else { return }
+                        isDown = true
+                        action()
+                    }
+                    .onEnded { _ in isDown = false }
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
     }
 }
 

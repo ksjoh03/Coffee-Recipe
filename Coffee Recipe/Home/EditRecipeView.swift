@@ -25,8 +25,9 @@ struct EditRecipeView: View {
     }
 
     @State private var dose = ""
-    @State private var grindLow = ""
-    @State private var grindHigh = ""
+    @State private var grind = ""
+    /// "13 – 15" when the recipe was saved with a range, before the grind level became one value.
+    @State private var oldGrindRange: String?
     @State private var yieldGrams = ""
     @State private var shotTime = ""
     @State private var temperature = ""
@@ -56,14 +57,17 @@ struct EditRecipeView: View {
                         .font(.smallHeading)
                         .foregroundStyle(.primary)
                         .padding(.bottom, 5)
+                        .accessibilityHidden(true)
 
-                    HStack {
-                        limitedField($grindLow, label: "Grind level low", limit: 4, keyboard: .decimalPad)
-                        Text(" - ")
-                            .font(.mainText)
-                        limitedField($grindHigh, label: "Grind level high", limit: 4, keyboard: .decimalPad)
+                    limitedField($grind, label: "Grind level", limit: 5, keyboard: .decimalPad)
+                        .padding(.bottom, oldGrindRange == nil ? 20 : 6)
+
+                    if let oldGrindRange {
+                        Text("Was \(oldGrindRange). Saving keeps just this one value.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 20)
                     }
-                    .padding(.bottom, 20)
 
                     if mode == .espresso {
                         HStack {
@@ -115,8 +119,7 @@ struct EditRecipeView: View {
                                 dismiss()
                             }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 20))
+                        .buttonStyle(.action())
                         .disabled(check.draft == nil)
 
                         Spacer()
@@ -125,9 +128,7 @@ struct EditRecipeView: View {
                             Button("Delete") {
                                 showDeleteConfirmation = true
                             }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.roundedRectangle(radius: 20))
-                            .tint(.red)
+                            .buttonStyle(.action(.destructive))
                         }
                     }
                 }
@@ -203,8 +204,8 @@ struct EditRecipeView: View {
     private func load() {
         guard let recipe else { return }
         dose = NumberText.format(recipe.dose)
-        grindLow = recipe.grindLow
-        grindHigh = recipe.grindHigh
+        grind = recipe.grindLow
+        oldGrindRange = recipe.hasGrindRange ? recipe.grindText : nil
         yieldGrams = recipe.yieldGrams.map(NumberText.format) ?? ""
         shotTime = recipe.targetShotSeconds.map(String.init) ?? ""
         temperature = recipe.waterTemperatureCelsius.map { NumberText.format(TemperatureText.displayed(fromCelsius: $0)) } ?? ""
@@ -230,7 +231,7 @@ struct EditRecipeView: View {
         guard let doseValue = NumberText.double(dose), doseValue > 0 else {
             return (nil, "Enter the beans as a number of grams.")
         }
-        guard !TextHelper.isBlank(grindLow), !TextHelper.isBlank(grindHigh) else { return (nil, nil) }
+        guard !TextHelper.isBlank(grind) else { return (nil, nil) }
 
         var yieldValue: Double?
         var shotSeconds: Int?
@@ -291,8 +292,7 @@ struct EditRecipeView: View {
 
         let draft = RecipeDraft(
             dose: doseValue,
-            grindLow: CoffeeModel.cleanName(grindLow),
-            grindHigh: CoffeeModel.cleanName(grindHigh),
+            grind: CoffeeModel.cleanName(grind),
             yieldGrams: yieldValue,
             targetShotSeconds: shotSeconds,
             waterTemperatureCelsius: celsius,

@@ -228,12 +228,12 @@ enum BackupService {
 
         guard modes.contains(backup.settings.currentMode) else { throw fail("unknown mode") }
 
-        var grinderModes: [UUID: String] = [:]
+        var grinderIDs = Set<UUID>()
         var toolModes: [UUID: String] = [:]
         for item in backup.grinders {
             try claim(item.id); try checkName(item.name)
             guard modes.contains(item.mode) else { throw fail("unknown mode") }
-            grinderModes[item.id] = item.mode
+            grinderIDs.insert(item.id)
         }
         for item in backup.tools {
             try claim(item.id); try checkName(item.name)
@@ -253,10 +253,9 @@ enum BackupService {
             guard BeanColors.all.contains(bean.color) else { throw fail("unknown bean color") }
             for recipe in bean.recipes {
                 try claim(recipe.id)
-                // A bean can have recipes for both modes; each recipe's grinder and tool share a mode.
-                guard let grinderMode = grinderModes[recipe.grinderID],
-                      toolModes[recipe.toolID] == grinderMode
-                else { throw fail("a recipe uses a missing grinder or tool") }
+                // Grinders are shared by both modes, so a recipe's grinder can come from either.
+                guard grinderIDs.contains(recipe.grinderID), toolModes[recipe.toolID] != nil
+                else { throw fail("a recipe uses a missing grinder, machine or dripper") }
                 try checkNumber(recipe.dose, max: 9_999)
                 try checkNumber(recipe.yieldGrams, max: 9_999)
                 try checkNumber(recipe.targetShotSeconds.map(Double.init), max: 9_999)

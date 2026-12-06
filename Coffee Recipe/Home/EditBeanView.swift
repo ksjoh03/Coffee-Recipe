@@ -43,8 +43,7 @@ struct EditBeanView: View {
                     }
 
                 TextField("Roastery (optional)", text: $roasteryName)
-                    .textBox()
-                    .focused($roasteryFocused)
+                    .textBox(focus: $roasteryFocused)
                     .accessibilityLabel("Roastery")
                     .accessibilityIdentifier("Roastery")
                     .onChange(of: roasteryName) { _, newValue in
@@ -112,8 +111,7 @@ struct EditBeanView: View {
                     Button(isEditMode ? "Save" : "Add") {
                         save()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 20))
+                    .buttonStyle(.action())
                     .disabled(TextHelper.isBlank(beanName) || colorName.isEmpty)
 
                     Spacer()
@@ -122,9 +120,7 @@ struct EditBeanView: View {
                         Button("Delete") {
                             showConfirmation = true
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 20))
-                        .tint(.red)
+                        .buttonStyle(.action(.destructive))
                     }
                 }
                 .padding(.top, 10)

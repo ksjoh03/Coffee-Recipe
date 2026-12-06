@@ -15,13 +15,25 @@ enum BrewFeedback {
     private static let startSound: SystemSoundID = 1104
     private static let endSound: SystemSoundID = 1007
 
+    // Kept and warmed up ahead of time: a new generator starts the Taptic Engine
+    // on the tap itself, so the buzz lands late and the tap feels slow.
+    private static let impact = UIImpactFeedbackGenerator(style: .medium)
+    private static let notification = UINotificationFeedbackGenerator()
+
+    /// Call shortly before a step can start or end, so the feedback is instant.
+    static func prepare() {
+        impact.prepare()
+        notification.prepare()
+    }
+
     static func stepStarted() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        impact.impactOccurred()
         AudioServicesPlaySystemSound(startSound)
+        notification.prepare()
     }
 
     static func stepEnded() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        notification.notificationOccurred(.success)
         AudioServicesPlaySystemSound(endSound)
     }
 }

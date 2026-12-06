@@ -14,7 +14,9 @@ final class Recipe {
 
     /// Beans, in grams.
     var dose: Double = 0
-    /// Grind levels stay as text, since grinders use different scales.
+    /// The grind level, as text since grinders use different scales.
+    /// Recipes used to have a range; `grindHigh` now repeats `grindLow`, so older
+    /// versions still show a sensible value. Old ranges are kept until the recipe is edited.
     var grindLow: String = ""
     var grindHigh: String = ""
 
@@ -33,6 +35,15 @@ final class Recipe {
     /// Drip only. Bloom is position 0, pours are 1 and up.
     @Relationship(deleteRule: .cascade, inverse: \PourStep.recipe)
     var pours: [PourStep]? = []
+
+    /// "14", or "13 – 15" for a recipe saved with a range before it became one value.
+    var grindText: String {
+        let high = grindHigh.trimmingCharacters(in: .whitespaces)
+        return high.isEmpty || high == grindLow ? grindLow : "\(grindLow) \u{2013} \(high)"
+    }
+
+    /// True for a recipe still holding an old range, such as 13 to 15.
+    var hasGrindRange: Bool { grindText != grindLow }
 
     init(uuid: UUID = UUID(), createdAt: Date = Date(), updatedAt: Date = Date()) {
         self.uuid = uuid

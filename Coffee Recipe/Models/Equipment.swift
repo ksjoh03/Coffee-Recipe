@@ -34,6 +34,8 @@ final class Grinder: NamedModel {
     var uuid: UUID = UUID()
     var createdAt: Date = Date()
     var name: String = ""
+    /// No longer used: one grinder list serves both modes, and each mode remembers
+    /// its own current grinder. Kept so older versions and iCloud records still match.
     var modeRaw: String = BrewMode.espresso.rawValue
 
     @Relationship(deleteRule: .nullify, inverse: \Recipe.grinder)

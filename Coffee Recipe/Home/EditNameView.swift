@@ -50,8 +50,7 @@ struct EditNameView: View {
                         dismiss()
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 20))
+                .buttonStyle(.action())
                 .disabled(TextHelper.isBlank(name))
             }
 

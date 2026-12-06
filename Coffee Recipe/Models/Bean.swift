@@ -43,7 +43,8 @@ final class Bean {
     /// True when the bean has a recipe for this mode.
     func hasRecipe(for mode: BrewMode) -> Bool {
         (recipes ?? []).contains { recipe in
-            recipe.isAlive && recipe.grinder.map { $0.isAlive && $0.mode == mode } == true
+            // Grinders are shared by both modes, so the machine or dripper says which mode it is.
+            recipe.isAlive && recipe.grinder?.isAlive == true && recipe.tool.map { $0.isAlive && $0.mode == mode } == true
         }
     }
 

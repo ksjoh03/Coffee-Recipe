@@ -7,8 +7,8 @@ import Foundation
 import SwiftData
 
 /// Two devices can each create the same item before they sync, such as a grinder named
-/// "DF64" in espresso mode. This merges such duplicates. Grinders and tools match within a mode;
-/// roasteries match across modes, and beans match within a roastery.
+/// "DF64". This merges such duplicates. Grinders and roasteries match across modes,
+/// machines and drippers (tools) match within a mode, and beans match within a roastery.
 ///
 /// Every device must pick the same survivor, or they would delete each other's copies.
 /// So the oldest item wins, with its id as the tie-breaker; both values sync unchanged.
@@ -20,17 +20,20 @@ enum DuplicateMerger {
     static func merge(in context: ModelContext) throws -> Bool {
         var extras: [any PersistentModel] = []
 
+        // One grinder list serves both modes, so grinders match by name across modes.
+        // This also joins the separate espresso and drip grinders that older versions made.
+        // Case still counts, as when naming a grinder.
+        let grinders = try context.fetch(FetchDescriptor<Grinder>())
+        for group in duplicateGroups(grinders) {
+            let keeper = group[0]
+            for extra in group.dropFirst() {
+                for recipe in Array(extra.recipes ?? []) { recipe.grinder = keeper }
+                extras.append(extra)
+            }
+        }
+
         for mode in BrewMode.allCases {
             let raw = mode.rawValue
-
-            let grinders = try context.fetch(FetchDescriptor<Grinder>(predicate: #Predicate { $0.modeRaw == raw }))
-            for group in duplicateGroups(grinders) {
-                let keeper = group[0]
-                for extra in group.dropFirst() {
-                    for recipe in Array(extra.recipes ?? []) { recipe.grinder = keeper }
-                    extras.append(extra)
-                }
-            }
 
             let tools = try context.fetch(FetchDescriptor<Tool>(predicate: #Predicate { $0.modeRaw == raw }))
             for group in duplicateGroups(tools) {

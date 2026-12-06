@@ -35,6 +35,14 @@ enum BrewMode: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    /// "espresso machine" or "dripper", for sentences.
+    var toolFullName: String {
+        switch self {
+        case .espresso: return "espresso machine"
+        case .drip: return "dripper"
+        }
+    }
+
     var toolIcon: String {
         switch self {
         case .espresso: return "cup.and.heat.waves"

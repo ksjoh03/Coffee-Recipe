@@ -20,26 +20,26 @@ struct SettingsView: View {
     /// Which grinder, machine or dripper list is open.
     private struct EquipmentList: Identifiable {
         let kind: SelectionKind
-        let mode: BrewMode
-        var id: String { "\(mode.rawValue).\(kind.rawValue)" }
+        /// Nil for the grinders, which both modes share.
+        let mode: BrewMode?
+        var id: String { "\(mode?.rawValue ?? "shared").\(kind.rawValue)" }
     }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(BrewMode.allCases) { mode in
-                    Section {
-                        row("Grinders", icon: BrewMode.grinderIcon, accessibilityLabel: "\(mode.title) grinders") {
-                            equipment = EquipmentList(kind: .grinder, mode: mode)
-                        }
-                        // "Drippers" alone, since "drip drippers" says the same thing twice.
-                        row(mode.toolPlural.capitalized, icon: mode.toolIcon,
-                            accessibilityLabel: mode == .espresso ? "Espresso machines" : "Drippers") {
-                            equipment = EquipmentList(kind: .tool, mode: mode)
-                        }
-                    } header: {
-                        Text(mode.title)
+                Section {
+                    row("Grinders", icon: BrewMode.grinderIcon) {
+                        equipment = EquipmentList(kind: .grinder, mode: nil)
                     }
+                    row("Espresso machines", icon: BrewMode.espresso.toolIcon) {
+                        equipment = EquipmentList(kind: .tool, mode: .espresso)
+                    }
+                    row("Drippers", icon: BrewMode.drip.toolIcon) {
+                        equipment = EquipmentList(kind: .tool, mode: .drip)
+                    }
+                } header: {
+                    Text("Equipment")
                 }
 
                 Section {
@@ -83,7 +83,7 @@ struct SettingsView: View {
                 if list.kind == .grinder {
                     GrinderView(mode: list.mode)
                 } else {
-                    ToolView(mode: list.mode)
+                    ToolView(mode: list.mode ?? .espresso)
                 }
             }
             .saveErrorAlert()
@@ -100,7 +100,7 @@ struct SettingsView: View {
     }
 
     /// A tappable row with an icon, and an arrow when it opens a list.
-    private func row(_ title: String, icon: String, showsChevron: Bool = true, accessibilityLabel: String? = nil, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, icon: String, showsChevron: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 // Explicit label colors: inside a button, .primary would turn into the tint.
@@ -119,7 +119,7 @@ struct SettingsView: View {
             }
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(accessibilityLabel ?? title)
+        .accessibilityLabel(title)
     }
 
     private var syncTitle: String {

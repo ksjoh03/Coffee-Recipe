@@ -102,11 +102,19 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(app.staticTexts[name])
     }
 
-    /// Fills in the grinder and machine or dripper shown inside a bean the first time a mode is used.
-    private func setUpEquipment(_ app: XCUIApplication, mode: String, grinder: String, tool: String) {
+    /// Fills in the setup shown inside a bean the first time a mode is used.
+    /// Grinders are shared, so pass nil when a grinder already exists and only the
+    /// machine or dripper is asked for.
+    private func setUpEquipment(_ app: XCUIApplication, mode: String, grinder: String?, tool: String) {
         let noun = mode == "espresso" ? "machine" : "dripper"
-        wait(app.staticTexts["Add your \(mode) grinder and \(noun)"])
-        type(app, "Grinder Name", grinder)
+        let fullName = mode == "espresso" ? "espresso machine" : "dripper"
+        if let grinder {
+            wait(app.staticTexts["Add your grinder and \(fullName)"])
+            type(app, "Grinder Name", grinder)
+        } else {
+            wait(app.staticTexts["Add your \(fullName)"])
+            XCTAssertFalse(app.textFields["Grinder Name"].exists)
+        }
         type(app, "\(noun.capitalized) Name", tool)
         app.buttons["Save"].tap()
         wait(app.buttons["Add Recipe"])
@@ -140,8 +148,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         setUpEquipment(app, mode: "espresso", grinder: "DF64", tool: "Linea Mini")
         app.buttons["Add Recipe"].tap()
         type(app, "Beans", "18")
-        type(app, "Grind level low", "12")
-        type(app, "Grind level high", "14")
+        type(app, "Grind level", "12")
         type(app, "Extraction", "36")
         type(app, "Shot Time", "28")
         closeKeyboard(app)
@@ -150,15 +157,15 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Add"].tap()
 
         wait(app.staticTexts["18g"])
-        XCTAssertTrue(app.staticTexts["12 \u{2013} 14"].exists)
+        XCTAssertTrue(app.staticTexts["12"].exists)
         XCTAssertTrue(app.staticTexts["36g"].exists)
         XCTAssertTrue(app.staticTexts["28s"].exists)
         XCTAssertTrue(app.staticTexts["1:2"].exists)
         XCTAssertTrue(app.staticTexts["Grind finer if sour"].exists)
 
-        // Tapping the grinder opens the espresso grinder list.
+        // Tapping the grinder opens the shared grinder list.
         app.buttons["Grinder: DF64"].tap()
-        wait(app.staticTexts["Espresso Grinders"])
+        wait(app.staticTexts["Grinders"])
         // Picking a grinder closes the list.
         app.cells.staticTexts["DF64"].tap()
         wait(app.staticTexts["18g"])
@@ -169,13 +176,13 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.cells.staticTexts["Linea Mini"].tap()
         wait(app.staticTexts["18g"])
 
-        // Drip in the same bean, with its own grinder and dripper.
+        // Drip in the same bean: it shares the DF64, so only the dripper is asked for.
         app.buttons["Drip"].tap()
-        setUpEquipment(app, mode: "drip", grinder: "C40", tool: "V60")
+        setUpEquipment(app, mode: "drip", grinder: nil, tool: "V60")
+        XCTAssertTrue(app.buttons["Grinder: DF64"].exists)
         app.buttons["Add Recipe"].tap()
         type(app, "Beans", "15")
-        type(app, "Grind level low", "20")
-        type(app, "Grind level high", "22")
+        type(app, "Grind level", "20")
         type(app, "Water Temperature", "93")
         type(app, "Bloom", "30")
         type(app, "Bloom time", "2")
@@ -192,10 +199,10 @@ final class CoffeeRecipeUITests: XCTestCase {
 
         // Timer: bloom, then first pour, then done.
         app.buttons["Start"].tap()
-        wait(app.staticTexts["Tap the screen to start your bloom"])
-        app.staticTexts["Tap the screen to start your bloom"].tap()
-        wait(app.staticTexts["Tap the screen to start your first pour"], 10)
-        app.staticTexts["Tap the screen to start your first pour"].tap()
+        wait(app.buttons["Tap the screen to start your bloom"])
+        app.buttons["Tap the screen to start your bloom"].tap()
+        wait(app.buttons["Tap the screen to start your first pour"], 10)
+        app.buttons["Tap the screen to start your first pour"].tap()
         let done = app.buttons["Your Coffee is done! Enjoy!"]
         wait(done, 10)
         done.tap()
@@ -267,23 +274,20 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Unpin"].tap()
         XCTAssertTrue(app.images["Pinned"].waitForNonExistence(timeout: 3))
 
-        // Settings lists grinders per mode. The current grinder can't be deleted; an unused one can.
+        // Settings has one grinder list for both modes. A grinder in use can't be deleted; an unused one can.
         app.tabBars.buttons["Settings"].tap()
-        app.buttons["Drip grinders"].tap()
+        app.buttons["Grinders"].tap()
         wait(app.buttons["Add grinder"])
+        XCTAssertTrue(app.cells.staticTexts["2 recipes \u{00B7} In use for espresso and drip"].exists)
         app.buttons["Add grinder"].tap()
         type(app, "Grinder name", "Ode")
         app.buttons["Add"].tap()
-        // Adding makes it current and keeps the list open; tap C40 to switch back.
-        wait(app.staticTexts["Ode"])
-        app.staticTexts["C40"].tap()
-        wait(app.buttons["Drip grinders"])
-        app.buttons["Drip grinders"].tap()
-        wait(app.staticTexts["Ode"])
+        // Added from Settings, it isn't used by either mode yet.
+        wait(app.cells.staticTexts["No recipes yet"])
         swipeRow(app, "Ode")
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.staticTexts["Ode"].waitForNonExistence(timeout: 5))
-        swipeRow(app, "C40")
+        swipeRow(app, "DF64")
         app.buttons["Delete"].tap()
         wait(app.staticTexts["You cannot delete the current grinder.\nPlease select another grinder as your current grinder and try again."])
         app.buttons["OK"].tap()
@@ -388,7 +392,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Add"].tap()
         wait(app.staticTexts["Hair Bender"])
         app.staticTexts["Hair Bender"].tap()
-        wait(app.staticTexts["Add your espresso grinder and machine"])
+        wait(app.staticTexts["Add your grinder and espresso machine"])
         snap("03 Equipment setup in a bean")
         app.terminate()
 
@@ -426,7 +430,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         wait(app.buttons["Export backup"])
         snap("11 Settings")
-        app.buttons["Espresso grinders"].tap()
+        app.buttons["Grinders"].tap()
         wait(app.buttons["Add grinder"])
         snap("12 Grinder list")
         swipeRow(app, "Espresso Grinder 1")

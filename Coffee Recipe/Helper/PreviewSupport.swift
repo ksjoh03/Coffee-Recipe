@@ -33,7 +33,7 @@ enum PreviewData {
         context.insert(recipe)
         recipe.dose = 18
         recipe.grindLow = "12"
-        recipe.grindHigh = "14"
+        recipe.grindHigh = "12"
         recipe.yieldGrams = 36
         recipe.targetShotSeconds = 28
         recipe.notes = "Grind finer if sour."

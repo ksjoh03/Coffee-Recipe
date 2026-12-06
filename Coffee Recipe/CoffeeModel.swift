@@ -21,8 +21,7 @@ enum SyncStatus: Equatable {
 /// The values the recipe form produces.
 struct RecipeDraft: Equatable {
     var dose: Double
-    var grindLow: String
-    var grindHigh: String
+    var grind: String
     var yieldGrams: Double?
     var targetShotSeconds: Int?
     var waterTemperatureCelsius: Double?
@@ -124,10 +123,18 @@ final class CoffeeModel {
     }
 
     /// The current item, or the first one if the saved choice is gone (for example, deleted on another device).
+    /// Grinders are shared, so a mode with no grinder chosen yet uses the other mode's grinder.
     func current<T: NamedModel>(_ kind: SelectionKind, in items: [T], mode: BrewMode? = nil) -> T? {
         let items = items.filter(\.isAlive)
-        if let id = selectedID(kind, mode: mode), let match = items.first(where: { $0.uuid == id }) {
-            return match
+        let mode = mode ?? currentMode
+        var choices = [selectedID(kind, mode: mode)]
+        if kind == .grinder {
+            choices += BrewMode.allCases.filter { $0 != mode }.map { selectedID(kind, mode: $0) }
+        }
+        for case let id? in choices {
+            if let match = items.first(where: { $0.uuid == id }) {
+                return match
+            }
         }
         return items.first
     }
@@ -174,14 +181,17 @@ final class CoffeeModel {
 
     // MARK: - Grinders and tools
 
-    /// Adds a grinder and makes it the current one for its mode.
+    /// Adds a grinder, shared by both modes, and makes it the current one for `mode`.
+    /// Pass `select: false` to add it without changing any mode's grinder, as Settings does.
     @discardableResult
-    func addGrinder(named name: String, mode: BrewMode? = nil) -> Bool {
+    func addGrinder(named name: String, mode: BrewMode? = nil, select shouldSelect: Bool = true) -> Bool {
         let mode = mode ?? currentMode
         let grinder = Grinder(name: Self.cleanName(name), mode: mode)
         context.insert(grinder)
         guard save() else { return false }
-        select(.grinder, grinder.uuid, mode: mode)
+        if shouldSelect {
+            select(.grinder, grinder.uuid, mode: mode)
+        }
         return true
     }
 
@@ -196,14 +206,34 @@ final class CoffeeModel {
         return true
     }
 
-    /// A mode's first grinder and tool, added together.
+    /// What a mode needs before its first recipe: a grinder and a machine or dripper.
+    /// Leave a name blank to use one that already exists. For the grinder, that is
+    /// the other mode's grinder, since both modes share one list.
     @discardableResult
     func addFirstEquipment(grinder grinderName: String, tool toolName: String, mode: BrewMode? = nil) -> Bool {
         let mode = mode ?? currentMode
-        let grinder = Grinder(name: Self.cleanName(grinderName), mode: mode)
-        let tool = Tool(name: Self.cleanName(toolName), mode: mode)
-        context.insert(grinder)
-        context.insert(tool)
+        let grinder: Grinder
+        if TextHelper.isBlank(grinderName) {
+            let existing = (try? context.fetch(FetchDescriptor<Grinder>(sortBy: [SortDescriptor(\.name)]))) ?? []
+            guard let shared = current(.grinder, in: existing, mode: mode) else { return false }
+            grinder = shared
+        } else {
+            grinder = Grinder(name: Self.cleanName(grinderName), mode: mode)
+            context.insert(grinder)
+        }
+        let tool: Tool
+        if TextHelper.isBlank(toolName) {
+            let raw = mode.rawValue
+            let existing = (try? context.fetch(FetchDescriptor<Tool>(predicate: #Predicate { $0.modeRaw == raw }, sortBy: [SortDescriptor(\.name)]))) ?? []
+            guard let match = current(.tool, in: existing, mode: mode) else {
+                context.rollback()
+                return false
+            }
+            tool = match
+        } else {
+            tool = Tool(name: Self.cleanName(toolName), mode: mode)
+            context.insert(tool)
+        }
         guard save() else { return false }
         select(.grinder, grinder.uuid, mode: mode)
         select(.tool, tool.uuid, mode: mode)
@@ -339,8 +369,8 @@ final class CoffeeModel {
         }
 
         recipe.dose = draft.dose
-        recipe.grindLow = draft.grindLow
-        recipe.grindHigh = draft.grindHigh
+        recipe.grindLow = draft.grind
+        recipe.grindHigh = draft.grind
         recipe.yieldGrams = draft.yieldGrams
         recipe.targetShotSeconds = draft.targetShotSeconds
         recipe.waterTemperatureCelsius = draft.waterTemperatureCelsius
