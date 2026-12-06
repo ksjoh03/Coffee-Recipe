@@ -140,11 +140,15 @@ final class CoffeeModel {
     // MARK: - Getting started
 
     /// Decides once whether Home shows the setup checklist. People who already have
-    /// a recipe (from an earlier version, or from iCloud) don't need it.
+    /// a recipe (from an earlier version, or from iCloud) don't need it, or the tips.
     func decideGettingStarted() {
         guard gettingStarted == .undecided else { return }
         let hasRecipe = ((try? context.fetchCount(FetchDescriptor<Recipe>())) ?? 0) > 0
-        gettingStarted = hasRecipe ? .done : .showing
+        if hasRecipe {
+            skipGettingStarted()
+        } else {
+            gettingStarted = .showing
+        }
     }
 
     /// Called when a drip brew reaches its finish screen: the last step of the checklist.
