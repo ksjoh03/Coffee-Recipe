@@ -107,7 +107,20 @@ enum DuplicateMerger {
             }
         }
 
-        let changed = !extras.isEmpty || removedRecipes
+        // Steps at the same position in one drip recipe. Steps of recipes deleted above go with them.
+        let steps = try context.fetch(FetchDescriptor<PourStep>()).filter { step in
+            step.isAlive && step.recipe?.isAlive == true
+        }
+        var removedSteps = false
+        for group in Dictionary(grouping: steps, by: { $0.recipe!.persistentModelID }).values {
+            let keep = Set(PourStep.onePerPosition(group).map(\.persistentModelID))
+            for step in group where !keep.contains(step.persistentModelID) {
+                context.delete(step)
+                removedSteps = true
+            }
+        }
+
+        let changed = !extras.isEmpty || removedRecipes || removedSteps
         if changed {
             try context.save()
         }

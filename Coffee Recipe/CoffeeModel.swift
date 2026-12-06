@@ -231,7 +231,7 @@ final class CoffeeModel {
 
     // MARK: - Names
 
-    static func cleanName(_ name: String) -> String {
+    nonisolated static func cleanName(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -516,7 +516,8 @@ final class CoffeeModel {
         }
     }
 
-    private static func isQuotaError(_ error: Error) -> Bool {
+    /// True for iCloud's "storage full" error, on its own or inside a batch of errors.
+    static func isQuotaError(_ error: Error) -> Bool {
         guard let ckError = error as? CKError else { return false }
         if ckError.code == .quotaExceeded { return true }
         return ckError.partialErrorsByItemID?.values.contains { ($0 as? CKError)?.code == .quotaExceeded } ?? false

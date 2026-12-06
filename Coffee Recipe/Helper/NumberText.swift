@@ -56,27 +56,63 @@ enum NumberText {
     }
 }
 
-/// Water temperature is saved in Celsius and shown in the device's unit.
+/// Water temperature is saved in Celsius and shown in the unit chosen in Settings.
+/// Each conversion takes the unit as a parameter, so tests don't depend on this device's settings.
 enum TemperatureText {
 
+    /// "celsius" or "fahrenheit", chosen in Settings. Missing until then, which follows the iPhone.
+    static let unitKey = "temperatureUnit"
+
     static var usesFahrenheit: Bool {
-        Locale.current.measurementSystem == .us
+        usesFahrenheit(
+            choice: UserDefaults.standard.string(forKey: unitKey),
+            deviceUnit: UserDefaults.standard.string(forKey: "AppleTemperatureUnit"),
+            region: Locale.current.measurementSystem
+        )
+    }
+
+    /// The iPhone's Temperature setting in Language & Region, or the region's usual unit
+    /// when it was never changed.
+    static var deviceUsesFahrenheit: Bool {
+        usesFahrenheit(
+            choice: nil,
+            deviceUnit: UserDefaults.standard.string(forKey: "AppleTemperatureUnit"),
+            region: Locale.current.measurementSystem
+        )
+    }
+
+    /// The choice made in Settings wins, then the iPhone's Temperature setting, then the region.
+    static func usesFahrenheit(choice: String?, deviceUnit: String?, region: Locale.MeasurementSystem) -> Bool {
+        switch choice {
+        case "fahrenheit": return true
+        case "celsius": return false
+        default: break
+        }
+        if let deviceUnit {
+            return deviceUnit == "Fahrenheit"
+        }
+        return region == .us
     }
 
     static var unitSymbol: String {
-        usesFahrenheit ? "°F" : "°C"
+        symbol(fahrenheit: usesFahrenheit)
     }
 
-    static func celsius(fromDisplayed value: Double) -> Double {
-        usesFahrenheit ? (value - 32) * 5 / 9 : value
+    static func symbol(fahrenheit: Bool) -> String {
+        fahrenheit ? "°F" : "°C"
     }
 
-    static func displayed(fromCelsius celsius: Double) -> Double {
-        let value = usesFahrenheit ? celsius * 9 / 5 + 32 : celsius
+    static func celsius(fromDisplayed value: Double, fahrenheit: Bool = usesFahrenheit) -> Double {
+        fahrenheit ? (value - 32) * 5 / 9 : value
+    }
+
+    /// Rounded to one decimal, as the recipe shows it.
+    static func displayed(fromCelsius celsius: Double, fahrenheit: Bool = usesFahrenheit) -> Double {
+        let value = fahrenheit ? celsius * 9 / 5 + 32 : celsius
         return (value * 10).rounded() / 10
     }
 
-    static func format(celsius: Double) -> String {
-        NumberText.format(displayed(fromCelsius: celsius)) + unitSymbol
+    static func format(celsius: Double, fahrenheit: Bool = usesFahrenheit) -> String {
+        NumberText.format(displayed(fromCelsius: celsius, fahrenheit: fahrenheit)) + symbol(fahrenheit: fahrenheit)
     }
 }

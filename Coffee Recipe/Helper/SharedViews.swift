@@ -327,10 +327,7 @@ private struct BackupImportFlow: ViewModifier {
     }
 
     private func confirmationMessage(for backup: BackupFile) -> String {
-        let place = model.cloudSyncEnabled
-            ? "on this device and on your other devices signed in to iCloud"
-            : "on this device"
-        return "This backup has \(backup.summary). It will replace everything in Coffee Recipe \(place). This can't be undone."
+        BackupService.confirmationMessage(for: backup, cloudSyncEnabled: model.cloudSyncEnabled)
     }
 
     private func restore(_ backup: BackupFile) {

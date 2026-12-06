@@ -260,6 +260,18 @@ struct EquipmentSetupView: View {
     @State private var tool = ""
 
     private var title: String {
+        Self.title(mode: mode, needsGrinder: needsGrinder, needsTool: needsTool)
+    }
+
+    private var detail: String {
+        Self.detail(needsGrinder: needsGrinder, needsTool: needsTool, existingGrinder: existingGrinder)
+    }
+
+    private var canSave: Bool {
+        Self.canSave(needsGrinder: needsGrinder, grinder: grinder, needsTool: needsTool, tool: tool)
+    }
+
+    static func title(mode: BrewMode, needsGrinder: Bool, needsTool: Bool) -> String {
         switch (needsGrinder, needsTool) {
         case (true, true): return "Add your grinder and \(mode.toolFullName)"
         case (true, false): return "Add your grinder"
@@ -267,7 +279,7 @@ struct EquipmentSetupView: View {
         }
     }
 
-    private var detail: String {
+    static func detail(needsGrinder: Bool, needsTool: Bool, existingGrinder: String?) -> String {
         if !needsGrinder, let existingGrinder {
             return "You only need to do this once. Every bean uses it, with your \(existingGrinder) grinder."
         }
@@ -276,7 +288,8 @@ struct EquipmentSetupView: View {
             : "You only need to do this once. Espresso and drip share your grinders."
     }
 
-    private var canSave: Bool {
+    /// Each name that's asked for must be filled in.
+    static func canSave(needsGrinder: Bool, grinder: String, needsTool: Bool, tool: String) -> Bool {
         (!needsGrinder || !TextHelper.isBlank(grinder)) && (!needsTool || !TextHelper.isBlank(tool))
     }
 

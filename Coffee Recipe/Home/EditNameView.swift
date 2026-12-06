@@ -25,6 +25,22 @@ struct EditNameView: View {
 
     private var isEditMode: Bool { !initialName.isEmpty }
 
+    enum Outcome: Equatable {
+        /// The name is the same as before: close without saving.
+        case unchanged
+        /// Another item has this name: show the warning.
+        case duplicate
+        case save
+    }
+
+    /// What Save does with the typed name.
+    static func outcome(name: String, initialName: String, isDuplicate: (String) -> Bool) -> Outcome {
+        if CoffeeModel.cleanName(name) == CoffeeModel.cleanName(initialName) {
+            return .unchanged
+        }
+        return isDuplicate(name) ? .duplicate : .save
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading) {
@@ -37,14 +53,15 @@ struct EditNameView: View {
                         }
 
                     Button(isEditMode ? "Save" : "Add") {
-                        if CoffeeModel.cleanName(name) == CoffeeModel.cleanName(initialName) {
+                        switch Self.outcome(name: name, initialName: initialName, isDuplicate: isDuplicate) {
+                        case .unchanged:
                             dismiss()
-                        }
-                        else if isDuplicate(name) {
+                        case .duplicate:
                             showWarning = true
-                        }
-                        else if onSave(name) {
-                            dismiss()
+                        case .save:
+                            if onSave(name) {
+                                dismiss()
+                            }
                         }
                     }
                     .buttonStyle(.action())

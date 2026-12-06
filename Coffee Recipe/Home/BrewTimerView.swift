@@ -37,9 +37,7 @@ struct BrewTimerView: View {
     /// How much the ring shows as poured. While pouring it runs one second ahead,
     /// so each one-second animation lands on the line exactly as time runs out.
     private var poured: Double {
-        guard let remaining, seconds > 0 else { return before }
-        let elapsed = min(Double(seconds - remaining + 1), Double(seconds))
-        return before + grams * elapsed / Double(seconds)
+        BrewPhase.pouredAmount(before: before, grams: grams, seconds: seconds, remaining: remaining)
     }
 
     var body: some View {
@@ -150,6 +148,7 @@ struct BrewTimerView: View {
         Group {
             if isPouring {
                 Button("Cancel", role: .destructive, action: onCancel)
+                    .accessibilityIdentifier("brew-cancel") // Tests: the recipe card under the timer has a Cancel button too.
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .controlSize(.large)

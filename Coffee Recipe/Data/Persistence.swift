@@ -42,6 +42,8 @@ enum Persistence {
                     defaults.removeObject(forKey: key)
                 }
             }
+            // Saved with the app's own settings, so a test's unit doesn't carry into the next.
+            UserDefaults.standard.removeObject(forKey: TemperatureText.unitKey)
         }
         return url
     }

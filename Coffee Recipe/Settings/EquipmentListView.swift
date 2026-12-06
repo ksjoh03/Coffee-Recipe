@@ -151,16 +151,12 @@ private struct EquipmentListView<Item: NamedModel>: View {
     /// Which modes are using this item, such as "In use for espresso and drip".
     /// Only shown in Settings, where there's no single current one to check.
     private func usage(of item: Item) -> String? {
-        guard mode == nil else { return nil }
-        let modes = BrewMode.allCases.filter { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }
-        guard !modes.isEmpty else { return nil }
-        return "In use for " + modes.map { $0.title.lowercased() }.joined(separator: " and ")
+        EquipmentRules.usage(of: item, kind: kind, in: items, mode: mode, model: model)
     }
 
     /// A name with how many recipes use it, and a check on the current one.
     private func row(_ item: Item, isCurrent: Bool) -> some View {
-        let count = recipeCount(item)
-        let recipes = count == 0 ? "No recipes yet" : "\(count) \(count == 1 ? "recipe" : "recipes")"
+        let recipes = EquipmentRules.recipeCountText(recipeCount(item))
         return Button {
             if let mode {
                 model.select(kind, item.uuid, mode: mode)
@@ -206,18 +202,47 @@ private struct EquipmentListView<Item: NamedModel>: View {
     }
 
     private func delete(_ item: Item) {
-        // From Settings, a grinder either mode is using counts as current.
-        let modes = mode.map { [$0] } ?? BrewMode.allCases
-        if modes.contains(where: { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }) {
-            notice = "You cannot delete the current \(noun).\nPlease select another \(noun) as your current \(noun) and try again."
-            return
-        }
-        let count = recipeCount(item)
-        if count > 0 {
-            notice = "You cannot delete this \(noun) because \(count) \(count == 1 ? "recipe uses" : "recipes use") it.\nDelete those recipes first."
+        if let reason = EquipmentRules.deleteBlocker(
+            for: item, kind: kind, in: items, mode: mode, noun: noun, recipeCount: recipeCount(item), model: model
+        ) {
+            notice = reason
             return
         }
         _ = model.delete(item)
+    }
+}
+
+/// The equipment lists' rules, apart from the view so they can be tested.
+@MainActor
+enum EquipmentRules {
+
+    /// "No recipes yet", "1 recipe", "3 recipes".
+    static func recipeCountText(_ count: Int) -> String {
+        count == 0 ? "No recipes yet" : "\(count) \(count == 1 ? "recipe" : "recipes")"
+    }
+
+    /// Which modes are using this item, such as "In use for espresso and drip".
+    /// Only shown in Settings (no mode), where there's no single current one to check.
+    static func usage<Item: NamedModel>(of item: Item, kind: SelectionKind, in items: [Item], mode: BrewMode?, model: CoffeeModel) -> String? {
+        guard mode == nil else { return nil }
+        let modes = BrewMode.allCases.filter { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }
+        guard !modes.isEmpty else { return nil }
+        return "In use for " + modes.map { $0.title.lowercased() }.joined(separator: " and ")
+    }
+
+    /// Why an item can't be deleted, or nil when it can: it's current, or recipes use it.
+    static func deleteBlocker<Item: NamedModel>(
+        for item: Item, kind: SelectionKind, in items: [Item], mode: BrewMode?, noun: String, recipeCount: Int, model: CoffeeModel
+    ) -> String? {
+        // From Settings, an item either mode is using counts as current.
+        let modes = mode.map { [$0] } ?? BrewMode.allCases
+        if modes.contains(where: { model.current(kind, in: items, mode: $0)?.uuid == item.uuid }) {
+            return "You cannot delete the current \(noun).\nPlease select another \(noun) as your current \(noun) and try again."
+        }
+        if recipeCount > 0 {
+            return "You cannot delete this \(noun) because \(recipeCount) \(recipeCount == 1 ? "recipe uses" : "recipes use") it.\nDelete those recipes first."
+        }
+        return nil
     }
 }
 

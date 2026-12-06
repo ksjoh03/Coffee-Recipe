@@ -18,6 +18,16 @@ struct SettingsView: View {
     @State private var showDeleteAll = false
     @AppStorage(AppTips.generationKey, store: .standard) private var tipsGeneration = 0
     @State private var tipsShownAgain = false
+    @AppStorage(TemperatureText.unitKey, store: .standard) private var temperatureUnit = ""
+
+    /// Shows the iPhone's unit until one is picked here.
+    private var usesFahrenheit: Binding<Bool> {
+        Binding {
+            temperatureUnit.isEmpty ? TemperatureText.deviceUsesFahrenheit : temperatureUnit == "fahrenheit"
+        } set: {
+            temperatureUnit = $0 ? "fahrenheit" : "celsius"
+        }
+    }
 
     /// Which grinder, machine or dripper list is open.
     private struct EquipmentList: Identifiable {
@@ -42,6 +52,25 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Equipment")
+                }
+
+                Section {
+                    LabeledContent {
+                        Picker("Water temperature", selection: usesFahrenheit) {
+                            Text("°C").tag(false)
+                                .accessibilityLabel("Celsius")
+                            Text("°F").tag(true)
+                                .accessibilityLabel("Fahrenheit")
+                        }
+                        .pickerStyle(.segmented)
+                        // Large and wide, so each unit is an easy target.
+                        .controlSize(.large)
+                        .frame(width: 124) // Any wider and the row wraps onto two lines.
+                    } label: {
+                        Label("Water temperature", systemImage: "thermometer.medium")
+                    }
+                } header: {
+                    Text("Units")
                 }
 
                 Section {
