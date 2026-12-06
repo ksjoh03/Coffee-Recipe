@@ -145,9 +145,14 @@ private struct RecipeModeView: View {
                     }
                 }
             }
+            // The timer covers the recipe, so VoiceOver shouldn't reach it underneath.
+            .accessibilityHidden(phase != .idle)
 
             timerOverlay
         }
+        // While brewing, a swipe down (or, on a big screen, a tap outside the card)
+        // mustn't close the bean and end the brew. Cancel or the finish screen ends it first.
+        .interactiveDismissDisabled(phase != .idle)
         .sheet(item: $editor) { target in
             if let grinder, let tool {
                 EditRecipeView(bean: bean, mode: mode, grinder: grinder, tool: tool, recipe: target.item)
@@ -383,43 +388,45 @@ private struct RecipeModeView: View {
 
     // MARK: - Timer
 
-    @ViewBuilder
-    private var timerOverlay: some View {
+    /// The pour on screen, whether waiting for the tap or running.
+    private var activeStep: (index: Int, remaining: Int?)? {
         switch phase {
         case .prompt(let index) where steps.indices.contains(index):
-            let step = steps[index]
-            let total = NumberText.format(steps.prefix(index + 1).reduce(0) { $0 + $1.grams })
-            TimerButtonView(mode: step.promptName, total: total, amount: NumberText.format(step.grams), time: "\(step.seconds)")
-                .onTouchDown(label: "Tap the screen to start your \(step.promptName)") {
-                    startStep(index)
-                }
-                .accessibilityValue("Pour to \(total) grams, adding \(NumberText.format(step.grams)) grams, \(step.seconds) seconds")
+            return (index, nil)
+        case .running(let index, _) where steps.indices.contains(index):
+            return (index, remaining)
+        default:
+            return nil
+        }
+    }
 
-        case .finished:
-            HStack {
-                Spacer()
-                VStack(alignment: .center) {
-                    Spacer()
-                    Text("Your Coffee is done! Enjoy!")
-                        .font(.screenHeading)
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
-                    Spacer()
-                }
-                Spacer()
-            }
-            .background(
-                Color.black
-                    .opacity(0.65)
-                    .ignoresSafeArea()
+    @ViewBuilder
+    private var timerOverlay: some View {
+        if let active = activeStep {
+            let step = steps[active.index]
+            // One view for waiting and pouring, so the ring carries on between them.
+            BrewTimerView(
+                stepName: step.promptName.prefix(1).uppercased() + step.promptName.dropFirst(),
+                stepNumber: active.index + 1,
+                stepCount: steps.count,
+                before: steps.prefix(active.index).reduce(0) { $0 + $1.grams },
+                grams: step.grams,
+                seconds: step.seconds,
+                recipeTotal: steps.reduce(0) { $0 + $1.grams },
+                remaining: active.remaining,
+                startLabel: "Tap the screen to start your \(step.promptName)",
+                onStart: { startStep(active.index) },
+                onCancel: { phase = .idle }
+            )
+        } else if phase == .finished {
+            BrewDoneView(
+                beanName: bean.name,
+                stepCount: steps.count,
+                recipeTotal: steps.reduce(0) { $0 + $1.grams }
             )
             .onTouchDown(label: "Your Coffee is done! Enjoy!") {
                 phase = .idle
             }
-
-        default:
-            EmptyView()
         }
     }
 

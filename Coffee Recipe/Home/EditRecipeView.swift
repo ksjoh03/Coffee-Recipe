@@ -41,15 +41,9 @@ struct EditRecipeView: View {
     var body: some View {
         let check = validate()
 
-        // Keyboard toolbar buttons only show inside a navigation container.
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(isEditMode ? "Edit Recipe" : "Add Recipe")
-                        .font(.bigHeading)
-                        .foregroundStyle(.primary)
-                        .padding(.bottom, 30)
-
                     numberField("Beans:", text: $dose, unit: "g", limit: 4, keyboard: .decimalPad)
                         .padding(.bottom, 20)
 
@@ -129,29 +123,34 @@ struct EditRecipeView: View {
                                 showDeleteConfirmation = true
                             }
                             .buttonStyle(.action(.destructive))
+                            // On the button, so iOS 26 and later open it from here, not mid-screen.
+                            .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+                                Button("Delete Recipe", role: .destructive) {
+                                    if let recipe, model.delete(recipe) {
+                                        dismiss()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                .padding(.horizontal, 30)
-                .padding(.top, 30)
+                .sheetMargins()
+                .padding(.top, 8)
                 .padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.interactively)
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle(isEditMode ? "Edit Recipe" : "Add Recipe")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    ToolbarCloseButton()
+                }
                 // Number keyboards have no return key, so add a way to close them.
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") {
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     }
-                }
-            }
-        }
-        .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
-            Button("Delete Recipe", role: .destructive) {
-                if let recipe, model.delete(recipe) {
-                    dismiss()
                 }
             }
         }

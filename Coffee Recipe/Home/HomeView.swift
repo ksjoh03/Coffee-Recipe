@@ -66,7 +66,9 @@ private struct HomeContent: View {
         }
         .scrollDismissesKeyboard(.immediately)
         // An empty scroll view has no width, so fill the screen for the messages below.
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // minWidth 0 makes the width the screen's, never the grid's: otherwise, after the
+        // screen narrows (rotating, or closing an iPhone Duo), the old wider grid kept itself.
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if beans.isEmpty {
                 emptyState
