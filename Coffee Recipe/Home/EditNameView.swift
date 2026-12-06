@@ -26,44 +26,49 @@ struct EditNameView: View {
     private var isEditMode: Bool { !initialName.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text(title)
-                .font(.bigHeading)
-                .foregroundStyle(.primary)
+        NavigationStack {
+            VStack(alignment: .leading) {
+                HStack {
+                    TextField(placeholder, text: $name)
+                        .textBox()
+                        .onChange(of: name) { _, newValue in
+                            name = TextHelper.limitChars(newValue, limit: limit)
+                            showWarning = false
+                        }
 
-            HStack {
-                TextField(placeholder, text: $name)
-                    .textBox()
-                    .onChange(of: name) { _, newValue in
-                        name = TextHelper.limitChars(newValue, limit: limit)
-                        showWarning = false
+                    Button(isEditMode ? "Save" : "Add") {
+                        if CoffeeModel.cleanName(name) == CoffeeModel.cleanName(initialName) {
+                            dismiss()
+                        }
+                        else if isDuplicate(name) {
+                            showWarning = true
+                        }
+                        else if onSave(name) {
+                            dismiss()
+                        }
                     }
-
-                Button(isEditMode ? "Save" : "Add") {
-                    if CoffeeModel.cleanName(name) == CoffeeModel.cleanName(initialName) {
-                        dismiss()
-                    }
-                    else if isDuplicate(name) {
-                        showWarning = true
-                    }
-                    else if onSave(name) {
-                        dismiss()
-                    }
+                    .buttonStyle(.action())
+                    .disabled(TextHelper.isBlank(name))
                 }
-                .buttonStyle(.action())
-                .disabled(TextHelper.isBlank(name))
-            }
 
-            if showWarning {
-                Text(duplicateMessage)
-                    .font(.featuredText)
-                    .foregroundStyle(.red)
-            }
+                if showWarning {
+                    Text(duplicateMessage)
+                        .font(.featuredText)
+                        .foregroundStyle(.red)
+                }
 
-            Spacer()
+                Spacer()
+            }
+            .sheetMargins()
+            .padding(.top, 8)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    ToolbarCloseButton()
+                }
+            }
         }
-        .padding(.horizontal)
-        .padding(.top)
         .onAppear {
             name = initialName
         }

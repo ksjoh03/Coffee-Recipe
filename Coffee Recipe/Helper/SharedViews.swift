@@ -139,6 +139,14 @@ struct ToolbarCloseButton: View {
     }
 }
 
+extension View {
+    /// The side margins of the add and edit sheets, so their fields sit the same
+    /// distance from the edge in every one.
+    func sheetMargins() -> some View {
+        padding(.horizontal, 24)
+    }
+}
+
 /// The medium size for action buttons such as Add Recipe, Save, and Delete:
 /// 42pt tall with 17pt text, and at least 140pt wide so they're easy to hit.
 /// The drip timer's Start and Cancel stay larger.
@@ -281,10 +289,11 @@ private struct BackupImportFlow: ViewModifier {
                     problem = error.localizedDescription
                 }
             }
-            .confirmationDialog(
+            // An alert, not a confirmation dialog: it follows the file picker rather than
+            // a tap, so there's no button for iOS 26 and later to open a dialog from.
+            .alert(
                 "Replace all your data?",
                 isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                titleVisibility: .visible,
                 presenting: pending
             ) { backup in
                 Button("Replace All Data", role: .destructive) {

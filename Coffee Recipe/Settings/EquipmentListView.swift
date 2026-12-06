@@ -142,7 +142,8 @@ private struct EquipmentListView<Item: NamedModel>: View {
                     return add(name)
                 }
             )
-            .presentationDetents([.fraction(0.2)])
+            // The same height on every screen: room for the bar, the field and a warning.
+            .presentationDetents([.height(220)])
             .saveErrorAlert()
         }
     }
