@@ -193,8 +193,10 @@ final class CoffeeModel {
         selections[selectionKey(kind, mode ?? currentMode)] = id.uuidString
     }
 
-    /// The current item, or the first one if the saved choice is gone (for example, deleted on another device).
-    /// Grinders are shared, so a mode with no grinder chosen yet uses the other mode's grinder.
+    /// The current item. Grinders are shared, so a mode with no grinder chosen yet uses the
+    /// other mode's grinder. With no saved choice (the app was reinstalled, or the item was
+    /// deleted on another device), it's the equipment of the most recently saved recipe in
+    /// this mode, and only with no recipes the first item.
     func current<T: NamedModel>(_ kind: SelectionKind, in items: [T], mode: BrewMode? = nil) -> T? {
         let items = items.filter(\.isAlive)
         let mode = mode ?? currentMode
@@ -207,7 +209,29 @@ final class CoffeeModel {
                 return match
             }
         }
-        return items.first
+        return Self.lastUsed(items, mode: mode) ?? items.first
+    }
+
+    /// The grinder or tool of the most recently saved recipe in `mode`. The choice of
+    /// equipment is kept on the device, but recipes sync, so after a reinstall this
+    /// brings back what was in use instead of the first name in the list.
+    static func lastUsed<T: NamedModel>(_ items: [T], mode: BrewMode) -> T? {
+        func newestRecipe(_ item: T) -> Date? {
+            let recipes: [Recipe]
+            switch item {
+            case let grinder as Grinder: recipes = grinder.recipes ?? []
+            case let tool as Tool: recipes = tool.recipes ?? []
+            default: return nil
+            }
+            return recipes
+                .filter { $0.isAlive && $0.tool.map { $0.isAlive && $0.mode == mode } == true }
+                .map(\.updatedAt)
+                .max()
+        }
+        return items
+            .compactMap { item in newestRecipe(item).map { (item, $0) } }
+            .max { $0.1 < $1.1 }?
+            .0
     }
 
     // MARK: - Saving

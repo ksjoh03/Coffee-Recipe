@@ -218,6 +218,49 @@ final class TestStore {
         #expect(store.model.current(.grinder, in: [Grinder]()) == nil)
     }
 
+    @Test func afterAReinstallTheMostRecentRecipesEquipmentIsCurrent() throws {
+        // Recipes sync but the choice of equipment stays on the device, so a reinstalled
+        // phone has recipes and no choice. It used to fall back to the first name.
+        let store = try TestStore()
+        let context = store.context
+        let comandante = Grinder(name: "Comandante", mode: .drip)
+        let ode = Grinder(name: "Ode", mode: .drip)
+        let april = Tool(name: "April", mode: .drip)
+        let v60 = Tool(name: "V60", mode: .drip)
+        let flair = Tool(name: "Flair", mode: .espresso)
+        [comandante, ode].forEach { context.insert($0) }
+        [april, v60, flair].forEach { context.insert($0) }
+        func addRecipe(_ grinder: Grinder, _ tool: Tool, daysAgo: Double) -> Recipe {
+            let recipe = Recipe(updatedAt: Date(timeIntervalSinceNow: -daysAgo * 86_400))
+            context.insert(recipe)
+            recipe.grinder = grinder
+            recipe.tool = tool
+            return recipe
+        }
+        _ = addRecipe(comandante, april, daysAgo: 30)
+        let newestDrip = addRecipe(ode, v60, daysAgo: 2)
+        // The newest recipe of all is espresso, which doesn't count for drip.
+        _ = addRecipe(comandante, flair, daysAgo: 1)
+        try context.save()
+
+        let model = store.model
+        let grinders = try store.all(Grinder.self).sorted { $0.name < $1.name }
+        let drippers = try store.all(Tool.self).filter { $0.mode == .drip }.sorted { $0.name < $1.name }
+        #expect(model.current(.grinder, in: grinders, mode: .drip)?.name == "Ode")
+        #expect(model.current(.tool, in: drippers, mode: .drip)?.name == "V60")
+        #expect(model.current(.grinder, in: grinders, mode: .espresso)?.name == "Comandante")
+
+        // A deleted recipe doesn't count.
+        context.delete(newestDrip)
+        try context.save()
+        #expect(model.current(.grinder, in: grinders, mode: .drip)?.name == "Comandante")
+        #expect(model.current(.tool, in: drippers, mode: .drip)?.name == "April")
+
+        // A choice made on this device still wins.
+        model.select(.tool, v60.uuid, mode: .drip)
+        #expect(model.current(.tool, in: drippers, mode: .drip)?.name == "V60")
+    }
+
     @Test func deleteAllDataLeavesNothingAndForgetsSelections() throws {
         let store = try TestStore()
         try store.addSampleData()

@@ -29,6 +29,24 @@ struct SettingsView: View {
         }
     }
 
+    private func temperatureRow(switchWidth: CGFloat) -> some View {
+        LabeledContent {
+            Picker("Water temperature", selection: usesFahrenheit) {
+                Text("°C").tag(false)
+                    .accessibilityLabel("Celsius")
+                Text("°F").tag(true)
+                    .accessibilityLabel("Fahrenheit")
+            }
+            .pickerStyle(.segmented)
+            .frame(width: switchWidth)
+            // The switch is taller than the row's text; letting it overlap the row's
+            // padding keeps this row the same height as the others.
+            .padding(.vertical, -6)
+        } label: {
+            Label("Water temperature", systemImage: "thermometer.medium")
+        }
+    }
+
     /// Which grinder, machine or dripper list is open.
     private struct EquipmentList: Identifiable {
         let kind: SelectionKind
@@ -55,19 +73,12 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent {
-                        Picker("Water temperature", selection: usesFahrenheit) {
-                            Text("°C").tag(false)
-                                .accessibilityLabel("Celsius")
-                            Text("°F").tag(true)
-                                .accessibilityLabel("Fahrenheit")
-                        }
-                        .pickerStyle(.segmented)
-                        // Large and wide, so each unit is an easy target.
-                        .controlSize(.large)
-                        .frame(width: 124) // Any wider and the row wraps onto two lines.
-                    } label: {
-                        Label("Water temperature", systemImage: "thermometer.medium")
+                    // The switch is as wide as the row allows, so each unit is an easy target:
+                    // 124 on most phones and 100 on small ones like the iPhone SE. If neither
+                    // fits (large text sizes), the row puts the switch under the label.
+                    ViewThatFits(in: .horizontal) {
+                        temperatureRow(switchWidth: 124)
+                        temperatureRow(switchWidth: 100)
                     }
                 } header: {
                     Text("Units")
