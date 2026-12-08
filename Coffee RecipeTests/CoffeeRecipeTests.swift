@@ -1236,11 +1236,24 @@ final class TestStore {
         #expect(BrewPhase.running(0, seconds: -5, now: now) == .running(0, end: now))
     }
 
-    @Test func afterAStepComesTheNextPromptOrTheEnd() {
-        #expect(BrewPhase.after(step: 0, stepCount: 3) == .prompt(1))
-        #expect(BrewPhase.after(step: 1, stepCount: 3) == .prompt(2))
-        #expect(BrewPhase.after(step: 2, stepCount: 3) == .finished)
-        #expect(BrewPhase.after(step: 0, stepCount: 1) == .finished)
+    @Test func afterAStepTheNextOneStartsOnItsOwn() {
+        let seconds = [30, 60, 45]
+        // Timed from when the last one ended, not from when the app noticed.
+        #expect(BrewPhase.after(step: 0, endedAt: now, seconds: seconds, now: now.addingTimeInterval(0.2))
+                == .running(1, end: now.addingTimeInterval(60)))
+        #expect(BrewPhase.after(step: 1, endedAt: now, seconds: seconds, now: now)
+                == .running(2, end: now.addingTimeInterval(45)))
+        #expect(BrewPhase.after(step: 2, endedAt: now, seconds: seconds, now: now) == .finished)
+        #expect(BrewPhase.after(step: 0, endedAt: now, seconds: [30], now: now) == .finished)
+    }
+
+    @Test func stepsThatRanOutInTheBackgroundAreSkipped() {
+        let seconds = [30, 60, 45]
+        // Back 70 seconds after the bloom ended: the first pour is over, the second has 35 left.
+        #expect(BrewPhase.after(step: 0, endedAt: now, seconds: seconds, now: now.addingTimeInterval(70))
+                == .running(2, end: now.addingTimeInterval(105)))
+        // Back after every pour is over.
+        #expect(BrewPhase.after(step: 0, endedAt: now, seconds: seconds, now: now.addingTimeInterval(200)) == .finished)
     }
 
     @Test func secondsLeftRoundUpAndStopAtZero() {

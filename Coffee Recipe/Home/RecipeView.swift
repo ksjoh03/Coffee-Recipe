@@ -191,7 +191,7 @@ private struct RecipeModeView: View {
             while !Task.isCancelled {
                 let left = BrewPhase.secondsLeft(until: end)
                 if left == 0 {
-                    finishStep(index)
+                    finishStep(index, end: end)
                     return
                 }
                 remaining = left
@@ -479,11 +479,17 @@ private struct RecipeModeView: View {
         phase = .running(index, seconds: seconds)
     }
 
-    private func finishStep(_ index: Int) {
+    /// The next pour starts on its own: one vibration says so, with no tap.
+    private func finishStep(_ index: Int, end: Date) {
         BrewFeedback.stepEnded()
-        phase = .after(step: index, stepCount: steps.count)
-        if phase == .finished {
+        phase = .after(step: index, endedAt: end, seconds: steps.map(\.seconds))
+        switch phase {
+        case .running(_, let nextEnd):
+            remaining = BrewPhase.secondsLeft(until: nextEnd)
+        case .finished:
             model.finishedBrew()
+        default:
+            break
         }
         BrewFeedback.prepare()
     }

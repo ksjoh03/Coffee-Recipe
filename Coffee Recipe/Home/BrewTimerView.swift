@@ -8,8 +8,8 @@
 
 import SwiftUI
 
-/// The screen before each pour (waiting for a tap) and while it runs.
-/// It's one view for both, so the ring flows from one pour into the next.
+/// The screen before the bloom (waiting for a tap) and while each step runs.
+/// It's one view for all of them, so the ring flows from one pour into the next.
 struct BrewTimerView: View {
     /// "Bloom", "First pour", …
     let stepName: String
@@ -100,7 +100,7 @@ struct BrewTimerView: View {
         VStack(spacing: 4) {
             Text(stepName)
                 .font(.title3.weight(.semibold))
-            Text(isPouring ? "Pour to \(NumberText.format(after))g" : "Step \(stepNumber) of \(stepCount)")
+            Text("Step \(stepNumber) of \(stepCount)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -112,36 +112,48 @@ struct BrewTimerView: View {
             target: after / max(recipeTotal, 1),
             fillAnimation: isPouring ? .linear(duration: 1) : .easeOut(duration: 0.4)
         ) {
-            if let remaining {
-                Text(Self.clock(remaining))
-                    .font(.system(size: 56, weight: .semibold))
-                    .monospacedDigit()
-                Text("left")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("\(NumberText.format(after))g")
-                    .font(.system(size: 52, weight: .semibold))
-                    .monospacedDigit()
-                Text("pour to")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            // The target stays in the middle while pouring, so a pour started late
+            // still shows where to stop. The time left is in the pill below.
+            Text("\(NumberText.format(after))g")
+                .font(.system(size: 52, weight: .semibold))
+                .monospacedDigit()
+            Text("pour to")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
         .ringSize()
     }
 
     private var pourDetail: some View {
-        HStack(spacing: 6) {
-            Text("+\(NumberText.format(grams))g")
-                .foregroundStyle(Color.brewGreen)
-            if !isPouring {
-                Text("·")
-                    .foregroundStyle(.secondary)
-                Text("\(seconds)s")
+        VStack(spacing: 14) {
+            HStack(spacing: 6) {
+                Text("+\(NumberText.format(grams))g")
+                    .foregroundStyle(Color.brewGreen)
+                if !isPouring {
+                    Text("·")
+                        .foregroundStyle(.secondary)
+                    Text("\(seconds)s")
+                }
             }
+            .font(.title3.weight(.semibold))
+
+            // Always laid out, so the ring doesn't move when a pour starts.
+            clockPill
+                .opacity(isPouring ? 1 : 0)
+                .accessibilityHidden(!isPouring)
         }
-        .font(.title3.weight(.semibold))
+    }
+
+    /// The time left in the step, e.g. "0:08".
+    private var clockPill: some View {
+        Label(Self.clock(remaining ?? seconds), systemImage: "clock")
+            .font(.title3.weight(.semibold))
+            .monospacedDigit()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(remaining ?? seconds) seconds left")
     }
 
     private var bottom: some View {

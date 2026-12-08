@@ -2,7 +2,8 @@
 //  BrewPhase.swift
 //  Coffee Recipe
 //
-//  Where a drip brew is: which step is waiting for a tap or running, and what comes next.
+//  Where a drip brew is: waiting for the tap that starts the bloom, or which step is
+//  running, and what comes next.
 //  Kept apart from the view so the steps can be tested without waiting for real time.
 //
 
@@ -11,7 +12,7 @@ import Foundation
 enum BrewPhase: Equatable {
     /// Not brewing: the recipe shows.
     case idle
-    /// Waiting for a tap to start this step.
+    /// Waiting for a tap to start this step. Only the bloom waits: later pours start on their own.
     case prompt(Int)
     /// This step is running until `end`.
     case running(Int, end: Date)
@@ -37,9 +38,20 @@ enum BrewPhase: Equatable {
         .running(index, end: now.addingTimeInterval(TimeInterval(max(seconds, 0))))
     }
 
-    /// What follows when a step's time runs out: the next step's prompt, or the finish screen.
-    static func after(step index: Int, stepCount: Int) -> BrewPhase {
-        index + 1 < stepCount ? .prompt(index + 1) : .finished
+    /// What follows when a step's time runs out at `end`: the next step starts at once,
+    /// timed from that end so no seconds are lost. Steps whose time has already passed by
+    /// `now` (the app was in the background) are skipped. After the last step: the finish screen.
+    static func after(step index: Int, endedAt end: Date, seconds: [Int], now: Date = Date()) -> BrewPhase {
+        var next = index + 1
+        var nextEnd = end
+        while seconds.indices.contains(next) {
+            nextEnd = nextEnd.addingTimeInterval(TimeInterval(max(seconds[next], 0)))
+            if nextEnd > now {
+                return .running(next, end: nextEnd)
+            }
+            next += 1
+        }
+        return .finished
     }
 
     /// Whole seconds left until `end`, counting a part second as a full one. Never below 0.
