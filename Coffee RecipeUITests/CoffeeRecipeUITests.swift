@@ -227,12 +227,13 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1st Pour"].exists)
         XCTAssertTrue(app.staticTexts["130g"].exists)
 
-        // Timer: bloom, then first pour, then done.
+        // Timer: a tap starts the bloom, then the first pour starts on its own, then done.
         app.buttons["Start"].tap()
         wait(app.buttons["Tap the screen to start your bloom"])
         app.buttons["Tap the screen to start your bloom"].tap()
-        wait(app.buttons["Tap the screen to start your first pour"], 10)
-        app.buttons["Tap the screen to start your first pour"].tap()
+        wait(app.staticTexts["Step 2 of 2"], 10)
+        XCTAssertTrue(app.staticTexts["130g"].exists)
+        XCTAssertFalse(app.buttons["Tap the screen to start your first pour"].exists)
         let done = app.buttons["Your Coffee is done! Enjoy!"]
         wait(done, 10)
         done.tap()
@@ -585,9 +586,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Start"].tap()
         wait(bloom)
         bloom.tap()
-        let firstPour = app.buttons["Tap the screen to start your first pour"]
-        wait(firstPour, 10)
-        firstPour.tap()
+        // No tap for the first pour: it follows the bloom on its own.
         let done = app.buttons["Your Coffee is done! Enjoy!"]
         wait(done, 10)
         done.tap()
