@@ -30,8 +30,23 @@ struct EditRecipeView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    numberField("Beans:", text: $form.dose, unit: "g", limit: 4, keyboard: .decimalPad)
-                        .padding(.bottom, 20)
+                    // Above the buttons, so it's seen when Save is off.
+                    if let message = check.message {
+                        Text(message)
+                            .font(.featuredText)
+                            .foregroundStyle(.red)
+                            .padding(.bottom, 10)
+                    }
+
+                    HStack(alignment: .bottom, spacing: 8) {
+                        numberField("Beans:", text: $form.dose, unit: "g", limit: 4, keyboard: .decimalPad)
+                        Spacer(minLength: 4)
+                        saveButton(check)
+                        if isEditMode {
+                            deleteButton
+                        }
+                    }
+                    .padding(.bottom, 20)
 
                     Text("Grind Level:")
                         .font(.smallHeading)
@@ -84,41 +99,6 @@ struct EditRecipeView: View {
                             form.notes = TextHelper.limitChars(newValue, limit: 500)
                         }
                         .padding(.bottom, 20)
-
-                    if let message = check.message {
-                        Text(message)
-                            .font(.featuredText)
-                            .foregroundStyle(.red)
-                            .padding(.bottom, 10)
-                    }
-
-                    HStack {
-                        Button(isEditMode ? "Save" : "Add") {
-                            if let draft = check.draft,
-                               model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
-                                dismiss()
-                            }
-                        }
-                        .buttonStyle(.action())
-                        .disabled(check.draft == nil)
-
-                        Spacer()
-
-                        if isEditMode {
-                            Button("Delete") {
-                                showDeleteConfirmation = true
-                            }
-                            .buttonStyle(.action(.destructive))
-                            // On the button, so iOS 26 and later open it from here, not mid-screen.
-                            .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
-                                Button("Delete Recipe", role: .destructive) {
-                                    if let recipe, model.delete(recipe) {
-                                        dismiss()
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
                 .sheetMargins()
                 .padding(.top, 8)
@@ -141,6 +121,37 @@ struct EditRecipeView: View {
             }
         }
         .onAppear(perform: load)
+    }
+
+    // MARK: - Buttons
+
+    /// Smaller when Save and Delete share the Beans row, so both fit on an iPhone SE.
+    private var buttonWidth: CGFloat { isEditMode ? 90 : 140 }
+
+    private func saveButton(_ check: (draft: RecipeDraft?, message: String?)) -> some View {
+        Button(isEditMode ? "Save" : "Add") {
+            if let draft = check.draft,
+               model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
+                dismiss()
+            }
+        }
+        .buttonStyle(.action(minWidth: buttonWidth))
+        .disabled(check.draft == nil)
+    }
+
+    private var deleteButton: some View {
+        Button("Delete") {
+            showDeleteConfirmation = true
+        }
+        .buttonStyle(.action(.destructive, minWidth: buttonWidth))
+        // On the button, so iOS 26 and later open it from here, not mid-screen.
+        .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+            Button("Delete Recipe", role: .destructive) {
+                if let recipe, model.delete(recipe) {
+                    dismiss()
+                }
+            }
+        }
     }
 
     // MARK: - Fields
