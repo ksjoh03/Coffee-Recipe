@@ -2,7 +2,7 @@
 //  EditNameView.swift
 //  Coffee Recipe
 //
-//  Adds or renames a grinder, tool, or roastery.
+//  Adds or renames a grinder or tool. Renames save on their own.
 //
 
 import SwiftUI
@@ -21,7 +21,10 @@ struct EditNameView: View {
     let onSave: (String) -> Bool
 
     @State private var name = ""
+    /// The name as last saved, so an autosave only runs when it changed.
+    @State private var savedName = ""
     @State private var showWarning = false
+    @State private var savedCount = 0
 
     private var isEditMode: Bool { !initialName.isEmpty }
 
@@ -33,7 +36,7 @@ struct EditNameView: View {
         case save
     }
 
-    /// What Save does with the typed name.
+    /// What saving does with the typed name, compared with the name as last saved.
     static func outcome(name: String, initialName: String, isDuplicate: (String) -> Bool) -> Outcome {
         if CoffeeModel.cleanName(name) == CoffeeModel.cleanName(initialName) {
             return .unchanged
@@ -52,24 +55,30 @@ struct EditNameView: View {
                             showWarning = false
                         }
 
-                    Button(isEditMode ? "Save" : "Add") {
-                        switch Self.outcome(name: name, initialName: initialName, isDuplicate: isDuplicate) {
-                        case .unchanged:
-                            dismiss()
-                        case .duplicate:
-                            showWarning = true
-                        case .save:
-                            if onSave(name) {
+                    if !isEditMode {
+                        Button("Add") {
+                            switch Self.outcome(name: name, initialName: initialName, isDuplicate: isDuplicate) {
+                            case .unchanged:
                                 dismiss()
+                            case .duplicate:
+                                showWarning = true
+                            case .save:
+                                if onSave(name) {
+                                    dismiss()
+                                }
                             }
                         }
+                        .buttonStyle(.action())
+                        .disabled(TextHelper.isBlank(name))
                     }
-                    .buttonStyle(.action())
-                    .disabled(TextHelper.isBlank(name))
                 }
 
                 if showWarning {
-                    Text(duplicateMessage)
+                    Text(isEditMode ? "\(duplicateMessage) \(AutoSave.keptNote)" : duplicateMessage)
+                        .font(.featuredText)
+                        .foregroundStyle(.red)
+                } else if isEditMode && TextHelper.isBlank(name) {
+                    Text("Enter a name. \(AutoSave.keptNote)")
                         .font(.featuredText)
                         .foregroundStyle(.red)
                 }
@@ -84,10 +93,40 @@ struct EditNameView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     ToolbarCloseButton()
                 }
+                if isEditMode {
+                    SavedNoteToolbarItem(count: savedCount)
+                }
             }
         }
         .onAppear {
             name = initialName
+            savedName = initialName
+        }
+        .task(id: name) {
+            guard isEditMode else { return }
+            try? await Task.sleep(for: AutoSave.pause)
+            guard !Task.isCancelled else { return }
+            autosave()
+        }
+        // Closing right after typing still keeps the change.
+        .onDisappear {
+            if isEditMode { autosave() }
+        }
+    }
+
+    /// Saves a rename when the name is filled in, changed, and not taken.
+    private func autosave() {
+        guard !TextHelper.isBlank(name) else { return }
+        switch Self.outcome(name: name, initialName: savedName, isDuplicate: isDuplicate) {
+        case .unchanged:
+            break
+        case .duplicate:
+            showWarning = true
+        case .save:
+            if onSave(name) {
+                savedName = name
+                savedCount += 1
+            }
         }
     }
 }

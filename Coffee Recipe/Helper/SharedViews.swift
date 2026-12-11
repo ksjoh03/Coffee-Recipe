@@ -161,7 +161,6 @@ struct ActionButtonStyle: ButtonStyle {
     }
 
     var kind: Kind = .primary
-    var minWidth: CGFloat = 140
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -171,7 +170,7 @@ struct ActionButtonStyle: ButtonStyle {
             .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, 20)
-            .frame(minWidth: minWidth, minHeight: 42)
+            .frame(minWidth: 140, minHeight: 42)
             .background(background, in: Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -198,9 +197,8 @@ struct ActionButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == ActionButtonStyle {
     /// A medium action button. See `ActionButtonStyle`.
-    /// Pass a smaller `minWidth` where two buttons share a row with a field.
-    static func action(_ kind: ActionButtonStyle.Kind = .primary, minWidth: CGFloat = 140) -> ActionButtonStyle {
-        ActionButtonStyle(kind: kind, minWidth: minWidth)
+    static func action(_ kind: ActionButtonStyle.Kind = .primary) -> ActionButtonStyle {
+        ActionButtonStyle(kind: kind)
     }
 }
 

@@ -104,6 +104,28 @@ final class CoffeeRecipeUITests: XCTestCase {
         button.tap()
     }
 
+    /// Edit screens save on their own: wait for the "Saved" note, then close the sheet.
+    private func closeAfterAutosave(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        dismissKeyboard(app)
+        wait(app.staticTexts["Saved"], 5, file: file, line: line)
+        closeTopSheet(app, file: file, line: line)
+    }
+
+    /// Closes the top sheet and waits until it's gone, so the next tap lands on the sheet below.
+    /// On small phones the sheet is still sliding away for a moment after the tap.
+    private func closeTopSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let closeButtons = app.buttons.matching(identifier: "close-sheet")
+        let before = closeButtons.count
+        // With sheets stacked, the one below can still be found. The top sheet sits lowest.
+        let top = closeButtons.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
+        (top ?? closeButtons.firstMatch).tap()
+        let deadline = Date().addingTimeInterval(5)
+        while closeButtons.count >= before && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertLessThan(closeButtons.count, before, "The sheet didn't close", file: file, line: line)
+    }
+
     /// A tab: in the tab bar on most phones, or down the side on the iPhone Duo's outer screen.
     private func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let inTabBar = app.tabBars.buttons[name]
@@ -447,8 +469,8 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(temperature)
         XCTAssertEqual(temperature.value as? String, "199.4")
         XCTAssertTrue(app.staticTexts["°F"].exists)
-        // Saving without touching it keeps exactly 93°C.
-        submit(app, "Save")
+        // Closing without touching it keeps exactly 93°C.
+        closeTopSheet(app)
         wait(app.staticTexts["199.4°F"])
         app.buttons["close-sheet"].tap()
 
@@ -456,8 +478,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.staticTexts["Geometry"].tap()
         app.buttons["Edit"].tap()
         replace(app, "Water Temperature", with: "212")
-        closeKeyboard(app)
-        submit(app, "Save")
+        closeAfterAutosave(app)
         wait(app.staticTexts["212°F"])
         app.buttons["close-sheet"].tap()
 
@@ -517,12 +538,20 @@ final class CoffeeRecipeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["3rd Pour"].exists)
         XCTAssertTrue(app.staticTexts["230g"].exists)
 
-        // Editing changes the recipe.
+        // Editing saves on its own, with no Save button.
         app.buttons["Edit"].tap()
+        XCTAssertFalse(app.buttons["Save"].exists)
         replace(app, "Beans", with: "16")
         closeKeyboard(app)
-        submit(app, "Save")
+        wait(app.staticTexts["Saved"], 5)
+
+        // A change that can't be saved yet says so, and the last saved version stays.
+        replace(app, "Bloom time", with: "")
+        closeKeyboard(app)
+        wait(app.staticTexts["Enter both grams and time for each pour. Your last saved version is kept."])
+        closeTopSheet(app)
         wait(app.staticTexts["16g"])
+        XCTAssertTrue(app.staticTexts["40s"].exists)
 
         // Deleting asks first, then the bean has no drip recipe.
         app.buttons["Edit"].tap()
@@ -580,8 +609,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.staticTexts["Kenya"].tap()
         app.buttons["Edit"].tap()
         replace(app, "Bloom time", with: "2")
-        closeKeyboard(app)
-        submit(app, "Save")
+        closeAfterAutosave(app)
         wait(app.buttons["Start"])
         app.buttons["Start"].tap()
         wait(bloom)
@@ -628,9 +656,10 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(edit)
         edit.tap()
         replace(app, "Bean name", with: "Kenya AA")
-        // Return closes the keyboard and its autocorrect suggestion, which can swallow the Save tap.
+        // Return closes the keyboard and its autocorrect suggestion, which can swallow the close tap.
         field(app, "Bean name").typeText("\n")
-        submit(app, "Save")
+        XCTAssertFalse(app.buttons["Save"].exists)
+        closeAfterAutosave(app)
         wait(app.staticTexts["Kenya AA"])
         XCTAssertFalse(app.staticTexts["Kenya"].exists)
 
@@ -677,7 +706,8 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(rename)
         rename.tap()
         replace(app, "Dripper name", with: "Hario V60")
-        submit(app, "Save")
+        XCTAssertFalse(app.buttons["Save"].exists)
+        closeAfterAutosave(app)
         wait(app.cells.staticTexts["Hario V60"])
 
         // The only dripper is the current one, so it can't be deleted.
@@ -796,7 +826,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.buttons["Edit Bean"].tap()
         wait(app.buttons["color-Dark Red"])
         snap("07 Edit bean")
-        submit(app, "Save")
+        closeTopSheet(app)
         sleep(1)
 
         app.staticTexts["Bean 1"].tap()
@@ -808,7 +838,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         app.textFields["Beans"].tap()
         snap("10 Keyboard with Done")
         closeKeyboard(app)
-        submit(app, "Save")
+        closeTopSheet(app)
         wait(app.buttons["Edit"])
         app.buttons["close-sheet"].tap()
 
@@ -868,8 +898,7 @@ final class CoffeeRecipeUITests: XCTestCase {
         wait(beans)
         beans.tap()
         beans.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "19")
-        closeKeyboard(app)
-        submit(app, "Save")
+        closeAfterAutosave(app)
         wait(app.staticTexts["19g"])
 
         // Switch to drip and back inside the bean.

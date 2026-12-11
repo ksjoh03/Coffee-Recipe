@@ -21,6 +21,11 @@ struct EditRecipeView: View {
 
     @State private var form = RecipeForm()
     @State private var showDeleteConfirmation = false
+    /// The recipe as last saved, so an autosave only runs when something changed.
+    @State private var savedDraft: RecipeDraft?
+    @State private var savedCount = 0
+    /// Set once the recipe is deleted, so closing the sheet doesn't try to save it.
+    @State private var deleted = false
 
     private var isEditMode: Bool { recipe != nil }
 
@@ -30,8 +35,8 @@ struct EditRecipeView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Above the buttons, so it's seen when Save is off.
-                    if let message = check.message {
+                    // At the top, so it's seen while the change can't be saved.
+                    if let message = statusMessage(check) {
                         Text(message)
                             .font(.featuredText)
                             .foregroundStyle(.red)
@@ -41,9 +46,10 @@ struct EditRecipeView: View {
                     HStack(alignment: .bottom, spacing: 8) {
                         numberField("Beans:", text: $form.dose, unit: "g", limit: 4, keyboard: .decimalPad)
                         Spacer(minLength: 4)
-                        saveButton(check)
                         if isEditMode {
                             deleteButton
+                        } else {
+                            addButton(check)
                         }
                     }
                     .padding(.bottom, 20)
@@ -58,7 +64,7 @@ struct EditRecipeView: View {
                         .padding(.bottom, form.oldGrindRange == nil ? 20 : 6)
 
                     if let oldGrindRange = form.oldGrindRange {
-                        Text("Was \(oldGrindRange). Saving keeps just this one value.")
+                        Text("Was \(oldGrindRange). Changing anything here keeps just this one value.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .padding(.bottom, 20)
@@ -111,6 +117,9 @@ struct EditRecipeView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     ToolbarCloseButton()
                 }
+                if isEditMode {
+                    SavedNoteToolbarItem(count: savedCount)
+                }
                 // Number keyboards have no return key, so add a way to close them.
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -121,21 +130,28 @@ struct EditRecipeView: View {
             }
         }
         .onAppear(perform: load)
+        .task(id: form) {
+            guard isEditMode else { return }
+            try? await Task.sleep(for: AutoSave.pause)
+            guard !Task.isCancelled else { return }
+            autosave()
+        }
+        // Closing right after typing still keeps the change.
+        .onDisappear {
+            if isEditMode { autosave() }
+        }
     }
 
     // MARK: - Buttons
 
-    /// Smaller when Save and Delete share the Beans row, so both fit on an iPhone SE.
-    private var buttonWidth: CGFloat { isEditMode ? 90 : 140 }
-
-    private func saveButton(_ check: (draft: RecipeDraft?, message: String?)) -> some View {
-        Button(isEditMode ? "Save" : "Add") {
+    private func addButton(_ check: (draft: RecipeDraft?, message: String?)) -> some View {
+        Button("Add") {
             if let draft = check.draft,
-               model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
+               model.saveRecipe(draft, editing: nil, bean: bean, grinder: grinder, tool: tool) != nil {
                 dismiss()
             }
         }
-        .buttonStyle(.action(minWidth: buttonWidth))
+        .buttonStyle(.action())
         .disabled(check.draft == nil)
     }
 
@@ -143,14 +159,38 @@ struct EditRecipeView: View {
         Button("Delete") {
             showDeleteConfirmation = true
         }
-        .buttonStyle(.action(.destructive, minWidth: buttonWidth))
+        .buttonStyle(.action(.destructive))
         // On the button, so iOS 26 and later open it from here, not mid-screen.
         .confirmationDialog("Delete this recipe?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button("Delete Recipe", role: .destructive) {
                 if let recipe, model.delete(recipe) {
+                    deleted = true
                     dismiss()
                 }
             }
+        }
+    }
+
+    // MARK: - Saving
+
+    /// What needs fixing. While editing, it also says the last saved version is kept,
+    /// and a required field left empty gets a message too, since nothing else would show.
+    private func statusMessage(_ check: (draft: RecipeDraft?, message: String?)) -> String? {
+        guard isEditMode else { return check.message }
+        if let message = check.message {
+            return "\(message) \(AutoSave.keptNote)"
+        }
+        return check.draft == nil ? "Fill in every required field. \(AutoSave.keptNote)" : nil
+    }
+
+    /// Saves the recipe when the form is valid and differs from what was last saved.
+    private func autosave() {
+        guard let recipe, !deleted, let draft = form.validate(mode: mode).draft, draft != savedDraft else { return }
+        if model.saveRecipe(draft, editing: recipe, bean: bean, grinder: grinder, tool: tool) != nil {
+            savedDraft = draft
+            savedCount += 1
+            // The old range is gone now that the recipe was saved with one value.
+            form.oldGrindRange = nil
         }
     }
 
@@ -190,6 +230,7 @@ struct EditRecipeView: View {
     private func load() {
         if let recipe {
             form = RecipeForm(recipe: recipe)
+            savedDraft = form.validate(mode: mode).draft
         }
     }
 }
