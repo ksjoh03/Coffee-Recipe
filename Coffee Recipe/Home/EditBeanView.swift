@@ -24,8 +24,20 @@ struct EditBeanView: View {
     @State private var roastDate = Date()
     @State private var showWarning = false
     @State private var showConfirmation = false
+    @State private var savedCount = 0
+    /// Set once the bean is deleted, so closing the sheet doesn't try to save it.
+    @State private var deleted = false
 
     private var isEditMode: Bool { bean != nil }
+
+    /// Everything the form can change, to autosave when any of it does.
+    private struct Fields: Equatable {
+        var name: String, roastery: String, color: String, hasRoastDate: Bool, roastDate: Date
+    }
+
+    private var fields: Fields {
+        Fields(name: beanName, roastery: roasteryName, color: colorName, hasRoastDate: hasRoastDate, roastDate: roastDate)
+    }
 
     var body: some View {
         NavigationStack {
@@ -65,7 +77,11 @@ struct EditBeanView: View {
                     }
 
                     if showWarning {
-                        Text(duplicateMessage)
+                        Text(isEditMode ? "\(duplicateMessage) \(AutoSave.keptNote)" : duplicateMessage)
+                            .font(.featuredText)
+                            .foregroundStyle(.red)
+                    } else if isEditMode && TextHelper.isBlank(beanName) {
+                        Text("Enter a bean name. \(AutoSave.keptNote)")
                             .font(.featuredText)
                             .foregroundStyle(.red)
                     }
@@ -86,15 +102,7 @@ struct EditBeanView: View {
                             .font(.mainText)
                     }
 
-                    HStack {
-                        Button(isEditMode ? "Save" : "Add") {
-                            save()
-                        }
-                        .buttonStyle(.action())
-                        .disabled(TextHelper.isBlank(beanName) || colorName.isEmpty)
-
-                        Spacer()
-
+                    Group {
                         if isEditMode {
                             Button("Delete") {
                                 showConfirmation = true
@@ -104,12 +112,19 @@ struct EditBeanView: View {
                             .confirmationDialog("Really delete?", isPresented: $showConfirmation, titleVisibility: .visible) {
                                 Button("Yes, delete it", role: .destructive) {
                                     if let bean, model.deleteBean(bean) {
+                                        deleted = true
                                         dismiss()
                                     }
                                 }
                             } message: {
                                 Text("This also deletes the bean's recipes.")
                             }
+                        } else {
+                            Button("Add") {
+                                add()
+                            }
+                            .buttonStyle(.action())
+                            .disabled(TextHelper.isBlank(beanName) || colorName.isEmpty)
                         }
                     }
                     .padding(.top, 10)
@@ -124,7 +139,20 @@ struct EditBeanView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     ToolbarCloseButton()
                 }
+                if isEditMode {
+                    SavedNoteToolbarItem(count: savedCount)
+                }
             }
+        }
+        .task(id: fields) {
+            guard isEditMode else { return }
+            try? await Task.sleep(for: AutoSave.pause)
+            guard !Task.isCancelled else { return }
+            autosave()
+        }
+        // Closing right after a change still keeps it.
+        .onDisappear {
+            if isEditMode { autosave() }
         }
         .onAppear {
             beanName = bean?.name ?? ""
@@ -169,23 +197,29 @@ struct EditBeanView: View {
             && (bean.roasteryName ?? "") == CoffeeModel.cleanName(roasteryName)
     }
 
-    private func save() {
-        let newRoastDate = hasRoastDate ? roastDate : nil
+    private func add() {
+        if model.isBeanNameTaken(beanName, roasteryName: roasteryName, excluding: nil) {
+            showWarning = true
+            return
+        }
+        if model.addBean(name: beanName, colorName: colorName, roastDate: hasRoastDate ? roastDate : nil, roasteryName: roasteryName) {
+            dismiss()
+        }
+    }
 
+    /// Saves the bean when it has a name, something changed, and the name isn't taken.
+    private func autosave() {
+        guard let bean, !deleted, !TextHelper.isBlank(beanName), !colorName.isEmpty else { return }
+        let newRoastDate = hasRoastDate ? roastDate : nil
+        if Self.isUnchanged(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName) {
+            return
+        }
         if model.isBeanNameTaken(beanName, roasteryName: roasteryName, excluding: bean) {
             showWarning = true
             return
         }
-
-        let saved: Bool
-        if let bean {
-            let unchanged = Self.isUnchanged(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
-            saved = unchanged || model.updateBean(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
-        } else {
-            saved = model.addBean(name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName)
-        }
-        if saved {
-            dismiss()
+        if model.updateBean(bean, name: beanName, colorName: colorName, roastDate: newRoastDate, roasteryName: roasteryName) {
+            savedCount += 1
         }
     }
 }
